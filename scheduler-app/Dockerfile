@@ -9,6 +9,13 @@ RUN if [ "$APT_CHECK_DATE" = "false" ]; then apt-get -o Acquire::Check-Date=fals
 COPY package*.json ./
 RUN npm ci
 
+FROM dependencies AS development
+COPY . .
+ENV NODE_ENV=development
+ENV NEXT_TELEMETRY_DISABLED=1
+EXPOSE 3000
+CMD ["sh", "-c", "npm run db:generate && npm run db:deploy && exec npm run dev -- --hostname 0.0.0.0"]
+
 FROM node:22-bookworm-slim AS builder
 ARG APT_CHECK_DATE
 WORKDIR /app

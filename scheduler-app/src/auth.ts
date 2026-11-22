@@ -1,8 +1,12 @@
+import { googleSignInConfigured, localInvitationLoginEnabled } from "@/lib/sign-in-configuration";
+import { hashEnrollmentToken, isInvitationUsable } from "@/lib/enrollment";
+import { accountName, accountNameMissing } from "@/lib/account-name";
 import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
 import Credentials from "next-auth/providers/credentials";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "@/lib/prisma";
+import { developmentLoginEmails } from "@/lib/development-login";
 
 const adminEmails = new Set(
   (process.env.ADMIN_EMAILS ?? "")
@@ -20,7 +24,7 @@ async function ensureDomainAccount(user: { id?: string; email?: string | null; n
     await prisma.userAccount.update({
       where: { id: account.id },
       data: {
-        displayName: user.name || account.displayName,
+        displayName: accountNameMissing(account.displayName, email) && user.name ? user.name : account.displayName,
         ...(authUserId ? { authUserId } : {}),
         ...(adminEmails.has(email) ? { isAdministrator: true } : {}),
       },
@@ -44,17 +48,25 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   trustHost: true,
   adapter: PrismaAdapter(prisma),
   session: { strategy: "jwt" },
+  pages: { signIn: "/signin", error: "/signin" },
   providers: [
-    Google,
+    ...(googleSignInConfigured() ? [Google] : []),
     Credentials({
       id: "dev-login",
       name: "Development login",
-      credentials: { email: { label: "Email", type: "email" } },
+      credentials: { email: { label: "Email", type: "email" }, invitationToken: { label: "Invitation", type: "text" } },
       async authorize(credentials) {
-        if (process.env.APP_ENV === "production" || process.env.AUTH_DEV_MODE !== "true") return null;
-        const email = String(credentials?.email || process.env.AUTH_DEV_EMAIL || "").toLowerCase();
-        if (!email || email !== (process.env.AUTH_DEV_EMAIL || email).toLowerCase()) return null;
-        return { id: `dev-${email}`, email, name: "Development Administrator" };
+        const email = String(credentials?.email || process.env.AUTH_DEV_EMAIL || "").trim().toLowerCase();
+        if (!email) return null;
+        const invitationToken = String(credentials?.invitationToken ?? "");
+        const invitation = localInvitationLoginEnabled() && invitationToken && invitationToken.length <= 256
+          ? await prisma.enrollmentInvitation.findUnique({ where: { tokenHash: hashEnrollmentToken(invitationToken) }, include: { targetProfile: true } }) : null;
+        const validInvitation = !!invitation && invitation.email.toLowerCase() === email && isInvitationUsable(invitation);
+        const account = await prisma.userAccount.findUnique({ where: { email }, include: { adultProfile: true, authUser: { select: { name: true } } } });
+        const localAccount = localInvitationLoginEnabled() && !!account;
+        if (!developmentLoginEmails().includes(email) && !validInvitation && !localAccount) return null;
+        if (!account && !adminEmails.has(email) && !validInvitation) return null;
+        return { id: `dev-${email}`, email, name: account ? accountName(account) : invitation?.targetProfile ? `${invitation.targetProfile.firstName} ${invitation.targetProfile.lastName}` : email };
       },
     }),
   ],
@@ -63,7 +75,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       await ensureDomainAccount(user);
       return true;
     },
-    async jwt({ token, user }) {
+    async jwt({ token, user, account }) {
+      if (account) token.localSignIn = account.provider === "dev-login";
       const email = user?.email ?? token.email;
       if (email) {
         const account = await prisma.userAccount.findUnique({ where: { email: email.toLowerCase() } });
@@ -79,6 +92,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (session.user) {
         session.user.id = String(token.domainAccountId ?? "");
         session.user.isAdministrator = Boolean(token.isAdministrator);
+        session.user.localSignIn = token.localSignIn === true;
       }
       return session;
     },

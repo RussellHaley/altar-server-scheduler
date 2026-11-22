@@ -56,6 +56,7 @@ model UserAccount {
   invitationsCreated           EnrollmentInvitation[] @relation("InvitationCreatedBy")
   invitationsUsed              EnrollmentInvitation[] @relation("InvitationUsedBy")
   availabilityOverridesCreated AvailabilityOverride[]
+  serviceUnavailabilitiesCreated ServiceUnavailability[]
   createdAt                    DateTime               @default(now())
   updatedAt                    DateTime               @updatedAt
 }
@@ -123,6 +124,8 @@ model ServerProfile {
   invitations           EnrollmentInvitation[] @relation("InvitationTargetProfile")
   availabilityRules     AvailabilityRule[]
   availabilityOverrides AvailabilityOverride[]
+  serviceUnavailabilities ServiceUnavailability[]
+  assignmentWithdrawals AssignmentWithdrawal[]
   createdAt             DateTime               @default(now())
   updatedAt             DateTime               @updatedAt
 
@@ -159,6 +162,20 @@ model AvailabilityOverride {
 
   @@index([profileId, startsAt])
   @@index([createdById])
+}
+
+model ServiceUnavailability {
+  id          String @id @default(cuid())
+  profileId   String
+  serviceId   String
+  createdById String
+  createdAt   DateTime @default(now())
+  profile     ServerProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  service     Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  createdBy   UserAccount @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@unique([profileId, serviceId])
+  @@index([serviceId])
 }
 
 model EnrollmentInvitation {
@@ -268,6 +285,7 @@ model Service {
   templateId       String?
   requirements     PositionRequirement[]
   slots            PositionSlot[]
+  unavailabilities ServiceUnavailability[]
   template         ServiceTemplate?      @relation(fields: [templateId], references: [id])
 
   @@index([startsAt])
@@ -293,6 +311,7 @@ model PositionSlot {
   service       Service             @relation(fields: [serviceId], references: [id], onDelete: Cascade)
   requirement   PositionRequirement @relation(fields: [requirementId], references: [id], onDelete: Cascade)
   assignment    Assignment?
+  withdrawals   AssignmentWithdrawal[]
 
   @@unique([requirementId, slotNumber])
   @@index([serviceId, state])
@@ -320,4 +339,17 @@ model AuditEvent {
 
   @@index([entityType, entityId])
   @@index([occurredAt])
+}
+
+model AssignmentWithdrawal {
+  id        String @id @default(cuid())
+  profileId String
+  slotId    String
+  createdAt DateTime @default(now())
+  closedAt  DateTime?
+  profile   ServerProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  slot      PositionSlot @relation(fields: [slotId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, closedAt])
+  @@index([slotId, closedAt])
 }

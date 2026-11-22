@@ -1,37 +1,36 @@
+import { AddServerDialog } from "@/components/add-server-dialog";
+import { accountName } from "@/lib/account-name";
+import { lastServedDates } from "@/lib/server-history";
+import { parishShortDate, parishDateKey } from "@/lib/parish-time";
+import { ServerList } from "@/components/server-list";
+import { qualificationColumnLabel, roleLabel } from "@/lib/role-label";
 import { auth } from "@/auth";
-import { createProfile } from "@/app/actions";
-import { AdminNav } from "@/components/admin-nav";
 import { prisma } from "@/lib/prisma";
 
-export default async function ServerAdminPage() {
+export default async function ServerAdminPage({ searchParams }: { searchParams: Promise<{ role?: string; service?: string }> }) {
   const session = await auth();
   if (!session?.user?.isAdministrator) return <main className="shell"><h1>Administrator access required</h1></main>;
-  const [profiles, userAccounts] = await Promise.all([
+  const now = new Date();
+  const [profiles, userAccounts, roles, lastServed] = await Promise.all([
     prisma.serverProfile.findMany({
-      include: { qualifications: { include: { role: true } }, assignments: true },
+      include: { qualifications: { include: { role: true } } },
       orderBy: [{ status: "asc" }, { lastName: "asc" }, { firstName: "asc" }],
     }),
     prisma.userAccount.findMany({ include: { adultProfile: true }, orderBy: { displayName: "asc" } }),
+    prisma.role.findMany({ where: { abbreviation: { not: "CE" }, OR: [{ isActive: true }, { qualifications: { some: {} } }] }, orderBy: [{ displayOrder: "asc" }, { name: "asc" }] }),
+    lastServedDates(prisma, now),
   ]);
-  const unlinkedAccounts = userAccounts.filter((account) => !account.adultProfile);
+  const trailingRoles = ["DE", "SD"];
+  const tableRoles = [...roles.filter((role) => !trailingRoles.includes(role.abbreviation)), ...trailingRoles.flatMap((abbreviation) => roles.filter((role) => role.abbreviation === abbreviation))];
+  const context = await searchParams;
+  const role = context.role ? await prisma.role.findUnique({ where: { id: context.role } }) : null;
+  const service = context.service ? await prisma.service.findUnique({ where: { id: context.service }, select: { id: true, name: true } }) : null;
   return <main className="shell">
-    <p><a href="/admin">← Administration</a></p>
-    <AdminNav />
-    <h1>Server administration</h1>
-    <div className="grid">
-      <section className="card"><h2>Add server profile</h2><form action={createProfile} className="form">
-        <input name="firstName" placeholder="First name" required /><input name="lastName" placeholder="Last name" required />
-        <label>Date of birth <input name="dateOfBirth" type="date" required /></label>
-        <label>Profile type <select name="kind" defaultValue="MINOR"><option value="MINOR">Minor</option><option value="ADULT">Adult</option></select></label>
-        <label>Linked adult account (adult profiles)<select name="accountId" defaultValue=""><option value="">No linked account yet</option>{unlinkedAccounts.map((account) => <option key={account.id} value={account.id}>{account.displayName} ({account.email})</option>)}</select></label>
-        <label>Managing adult (required for minors)<select name="managerId" defaultValue=""><option value="">Select managing adult</option>{userAccounts.map((account) => <option key={account.id} value={account.id}>{account.displayName} ({account.email})</option>)}</select></label>
-        <button type="submit">Create profile</button>
-      </form></section>
-      <section className="card"><h2>How qualifications work</h2><p>Qualifications are roles a server has been approved to fill. Open a server profile to grant or revoke them. Service assignments are made from the relevant service page.</p></section>
-    </div>
-    <section className="card"><h2>All servers</h2>{profiles.length === 0 ? <p>No server profiles yet.</p> : <div className="server-list">{profiles.map((profile) => <a className="server-row" href={`/admin/servers/${profile.id}`} key={profile.id}>
-      <span><strong>{profile.firstName} {profile.lastName}</strong><small>{profile.kind === "MINOR" ? "Minor" : "Adult"} · {profile.status.toLowerCase()}</small></span>
-      <span>{profile.qualifications.map((qualification) => qualification.role.abbreviation).join(", ") || "No qualifications"}<small>{profile.assignments.length} assignments</small></span>
-    </a>)}</div>}</section>
+    <header className="page-heading-actions"><h1>Server Administration</h1><AddServerDialog today={parishDateKey(new Date())} accounts={userAccounts.map((account) => ({ id: account.id, name: accountName(account), email: account.email, linked: Boolean(account.adultProfile) }))} /></header>
+    {service && <p><a href={`/admin/services/${service.id}`}>← Return to {service.name}</a></p>}
+    {role && <section className="service-form-notice"><h2>{roleLabel(role)} qualifications</h2><p>Choose an active server below, then grant the {roleLabel(role)} qualification if their training has been approved.</p></section>}
+    <ServerList title={role ? "Choose a server" : "Server Qualifications"} highlightedRoleId={role?.id} roles={tableRoles.map((item) => ({ id: item.id, name: roleLabel(item), columnLabel: qualificationColumnLabel(item), active: item.isActive }))} profiles={profiles.map((profile) => ({ id: profile.id, name: `${profile.firstName} ${profile.lastName}`, kind: profile.kind === "MINOR" ? "Minor" : "Adult", status: profile.status, qualificationIds: profile.qualifications.map((qualification) => qualification.roleId), lastServed: lastServed.has(profile.id) ? parishDateKey(lastServed.get(profile.id)!) : null, lastServedLabel: lastServed.has(profile.id) ? parishShortDate(lastServed.get(profile.id)!) : "None recorded", href: `/admin/servers/${profile.id}${role ? `?role=${encodeURIComponent(role.id)}${service ? `&service=${encodeURIComponent(service.id)}` : ""}#qualifications` : ""}` }))} />
+
+
   </main>;
 }

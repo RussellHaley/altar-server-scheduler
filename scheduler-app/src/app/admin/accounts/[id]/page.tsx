@@ -1,15 +1,14 @@
+import { invitationStatus } from "@/lib/enrollment-policy";
+import { AccordionSummary } from "@/components/accordion-summary";
+import { accountName, accountNameMissing } from "@/lib/account-name";
 import { notFound } from "next/navigation";
 import { auth } from "@/auth";
-import { linkAdultProfileAccount, updateUserAccountContact } from "@/app/actions";
-import { AdminNav } from "@/components/admin-nav";
+import { AccountDetailsForm, AccountProfileLinkForm } from "@/components/account-details-forms";
+import { AddServerDialog } from "@/components/add-server-dialog";
+import { availabilityDate, parishDateKey } from "@/lib/parish-time";
 import { prisma } from "@/lib/prisma";
 
-function invitationStatus(invitation: { usedAt: Date | null; cancelledAt: Date | null; expiresAt: Date }) {
-  if (invitation.usedAt) return "Used";
-  if (invitation.cancelledAt) return "Cancelled";
-  if (invitation.expiresAt <= new Date()) return "Expired";
-  return "Pending";
-}
+const invitationHistoryLimit = 20;
 
 export default async function AccountPage({ params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
@@ -20,6 +19,7 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
       where: { id },
       include: {
         adultProfile: true,
+        authUser: { select: { name: true } },
         managedMinors: { orderBy: [{ lastName: "asc" }, { firstName: "asc" }] },
       },
     }),
@@ -33,34 +33,30 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
   const relevantInvitations = await prisma.enrollmentInvitation.findMany({
     where: { OR: [{ usedById: user.id }, { email: user.email }] },
     orderBy: { createdAt: "desc" },
-    take: 20,
+    take: invitationHistoryLimit,
   });
-  return <main className="shell">
+  const name = accountName(user);
+  return <main className="shell account-detail-page">
     <p><a href="/admin/accounts">← Accounts</a></p>
-    <AdminNav />
-    <h1>{user.displayName}</h1>
-    <div className="grid">
-      <section className="card"><h2>Account</h2><dl className="details"><dt>Email</dt><dd>{user.email}</dd><dt>Administrator</dt><dd>{user.isAdministrator ? "Yes" : "No"}</dd><dt>Created</dt><dd>{user.createdAt.toLocaleDateString()}</dd><dt>Updated</dt><dd>{user.updatedAt.toLocaleDateString()}</dd></dl>
-        <form action={updateUserAccountContact} className="form">
-          <input type="hidden" name="accountId" value={user.id} />
-          <label>Display name <input name="displayName" defaultValue={user.displayName} required /></label>
-          <label>Primary phone <input name="phonePrimary" type="tel" defaultValue={user.phonePrimary ?? ""} /></label>
-          <label>Secondary phone <input name="phoneSecondary" type="tel" defaultValue={user.phoneSecondary ?? ""} /></label>
-          <label>Administrator <select name="administratorValue" defaultValue={user.isAdministrator ? "true" : "false"}><option value="false">No</option><option value="true">Yes</option></select></label>
-          <button type="submit">Update account</button>
-        </form>
+    <header className="account-detail-heading"><h1>{name}</h1>{name !== user.email && <p>{user.email}</p>}<span className="account-access-label">{user.isAdministrator ? "Administrator" : "Parish User"}</span></header>
+    <div className="account-detail-layout">
+      <section className="card" aria-labelledby="contact-access-title"><h2 id="contact-access-title">Contact &amp; Access</h2>
+        <AccountDetailsForm account={{ id: user.id, name: accountNameMissing(name, user.email) ? "" : name, phonePrimary: user.phonePrimary ?? "", phoneSecondary: user.phoneSecondary ?? "", isAdministrator: user.isAdministrator }} />
       </section>
-      <section className="card"><h2>Adult server profile</h2>{user.adultProfile ? <p>Linked to <a href={`/admin/servers/${user.adultProfile.id}`}>{user.adultProfile.firstName} {user.adultProfile.lastName}</a>.</p> : <p>No adult server profile is linked.</p>}
-        <form action={linkAdultProfileAccount} className="form">
-          <input type="hidden" name="accountId" value={user.id} />
-          <input type="hidden" name="returnTo" value={`/admin/accounts/${user.id}`} />
-          <label>Adult profile <select name="profileId" defaultValue={user.adultProfile?.id ?? ""} required><option value="">Select adult profile</option>{adultProfiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.firstName} {profile.lastName}{profile.accountId && profile.accountId !== user.id ? ` (${profile.account?.displayName})` : ""}</option>)}</select></label>
-          <button type="submit">Link profile</button>
-        </form>
-        {user.adultProfile && <form action={linkAdultProfileAccount} className="inline-form"><input type="hidden" name="profileId" value={user.adultProfile.id} /><input type="hidden" name="accountId" value="" /><input type="hidden" name="returnTo" value={`/admin/accounts/${user.id}`} /><button type="submit" className="quiet-button">Unlink profile</button></form>}
-      </section>
+      <div className="account-detail-related">
+        <section className="card" id="adult-server-profile" aria-labelledby="adult-profile-title"><h2 id="adult-profile-title">Serving Profile</h2>
+          {user.adultProfile ? <><p className="account-linked-profile"><a href={`/admin/servers/${user.adultProfile.id}`}>{user.adultProfile.firstName} {user.adultProfile.lastName} →</a></p><p className="field-help">Linked. This account can view assignments and manage availability.</p><AccountProfileLinkForm accountId={user.id} profiles={[]} linkedProfileId={user.adultProfile.id} /></> : <>
+            <p>Connect an existing server or create a profile for this adult.</p>
+            {adultProfiles.length > 0 && <AccountProfileLinkForm accountId={user.id} profiles={adultProfiles.map((profile) => ({ id: profile.id, name: `${profile.firstName} ${profile.lastName}` }))} />}
+            <div className="account-create-profile"><p className="field-help">{adultProfiles.length ? "Not listed? Add a new server." : "No unlinked adult server profiles are available."}</p><AddServerDialog initialAccountId={user.id} today={parishDateKey(new Date())} accounts={[{ id: user.id, name, email: user.email, linked: false }]} /><p className="field-help">This account will be selected automatically.</p></div>
+          </>}
+        </section>
+        <section className="card" aria-labelledby="managed-children-title"><h2 id="managed-children-title">Children Managed</h2>{user.managedMinors.length === 0 ? <p className="field-help">No children linked.</p> : <ul className="plain-list">{user.managedMinors.map((profile) => <li key={profile.id}><a href={`/admin/servers/${profile.id}`}>{profile.firstName} {profile.lastName} →</a><span>{profile.status.toLowerCase()}</span></li>)}</ul>}</section>
+      </div>
     </div>
-    <section className="card"><h2>Managed minors</h2>{user.managedMinors.length === 0 ? <p>No managed minor profiles.</p> : <div className="server-list">{user.managedMinors.map((profile) => <a className="server-row" href={`/admin/servers/${profile.id}`} key={profile.id}><span><strong>{profile.firstName} {profile.lastName}</strong><small>{profile.status.toLowerCase()}</small></span><span>Minor<small>Born {profile.dateOfBirth.toLocaleDateString()}</small></span></a>)}</div>}</section>
-    <section className="card"><h2>Invitation history</h2>{relevantInvitations.length === 0 ? <p>No invitations are recorded for this account.</p> : <ul className="plain-list">{relevantInvitations.map((invitation) => <li key={invitation.id}><span><strong>{invitation.email}</strong><small>{invitationStatus(invitation)} · created {invitation.createdAt.toLocaleDateString()} · expires {invitation.expiresAt.toLocaleDateString()}</small></span></li>)}</ul>}</section>
+    <details className="card account-history"><AccordionSummary>Account History{relevantInvitations.length > 0 ? ` · ${relevantInvitations.length} invitations` : ""}</AccordionSummary>
+      <dl className="details"><dt>Created</dt><dd>{availabilityDate(user.createdAt)}</dd><dt>Updated</dt><dd>{availabilityDate(user.updatedAt)}</dd></dl>
+      <h2>Invitations</h2>{relevantInvitations.length === 0 ? <p className="field-help">No invitations recorded.</p> : <ul className="plain-list">{relevantInvitations.map((invitation) => <li key={invitation.id}><span>{invitation.email}<small>{invitationStatus(invitation)} · expires {availabilityDate(invitation.expiresAt)}</small></span></li>)}</ul>}
+    </details>
   </main>;
 }
