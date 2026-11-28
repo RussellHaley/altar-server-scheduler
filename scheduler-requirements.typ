@@ -9,7 +9,7 @@
 
 #align(center)[
   #v(0.75in)
-  #image("CoatOfArms.png", width: 30%)
+  #image("docs/assets/ordinariate-coat-of-arms-legacy.png", width: 30%)
   #v(0.45in)
   #text(size: 24pt, weight: "bold")[Altar Server Rota System]
   #v(0.15in)

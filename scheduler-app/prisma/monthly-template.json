@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "month": "2026-12",
+  "timeZone": "America/Vancouver",
+  "rules": [
+    {
+      "id": "weekday-daily",
+      "name": "Daily Mass",
+      "weekdays": [
+        "monday",
+        "tuesday",
+        "wednesday",
+        "thursday"
+      ],
+      "time": "09:30",
+      "templateKey": "daily-mass"
+    },
+    {
+      "id": "friday-daily",
+      "name": "Friday Mass",
+      "weekdays": [
+        "friday"
+      ],
+      "time": "10:00",
+      "templateKey": "daily-mass"
+    },
+    {
+      "id": "saturday-low",
+      "name": "Saturday morning Low Mass",
+      "weekdays": [
+        "saturday"
+      ],
+      "time": "09:30",
+      "templateKey": "low-mass"
+    },
+    {
+      "id": "sunday-low",
+      "name": "Sunday morning Low Mass",
+      "weekdays": [
+        "sunday"
+      ],
+      "time": "07:30",
+      "templateKey": "low-mass"
+    },
+    {
+      "id": "sunday-afternoon",
+      "name": "Sunday afternoon Mass",
+      "weekdays": [
+        "sunday"
+      ],
+      "time": "14:30",
+      "templateKey": "solemn-mass",
+      "templateChoices": [
+        "sung-mass",
+        "solemn-mass",
+        "solemn-high-mass"
+      ],
+      "ordinalOverrides": [
+        {
+          "weekday": "sunday",
+          "occurrence": 1,
+          "time": "15:30"
+        }
+      ]
+    }
+  ],
+  "exceptions": [],
+  "additionalServices": []
+}

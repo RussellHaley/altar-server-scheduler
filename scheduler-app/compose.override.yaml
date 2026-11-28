@@ -1,0 +1,15 @@
+services:
+  app:
+    build:
+      target: development
+    environment:
+      AUTH_DEV_EMAILS: server@example.test,family@example.test
+      # Leave headroom for route compilation within the local 8 GiB Docker VM.
+      NODE_OPTIONS: "--max-old-space-size=${SCHEDULER_DEV_HEAP_MB:-6144}"
+    volumes:
+      # Share editable source while keeping Linux dependencies and build output in the container.
+      - ./src:/app/src
+      - ./prisma:/app/prisma
+      - ./scripts:/app/scripts
+      - ./next.config.ts:/app/next.config.ts:ro
+      - ./tsconfig.json:/app/tsconfig.json:ro
