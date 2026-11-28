@@ -1,5 +1,7 @@
 "use client";
 
+import { TextField } from "./text-field";
+import { FormFeedback } from "./form-feedback";
 import { ButtonSpinner } from "@/components/button-spinner";
 
 import { inputPlaceholders } from "@/lib/input-placeholders";
@@ -36,8 +38,8 @@ function ServerProfileForm({ accounts, today, onSaved, onPendingChange, onCancel
   const available = accounts.filter((account) => !account.linked);
   return <form ref={form} method="post" onSubmit={(event) => submitControlledForm(event, action, pending)} className="server-profile-form" autoComplete="off">
     <fieldset disabled={pending}><legend>Server Details</legend><div className="server-dialog-fields">
-      <label>First Name<input autoFocus name="firstName" placeholder={inputPlaceholders.firstName} value={fields.firstName} onChange={(event) => updateField("firstName", event.target.value)} required maxLength={inputLimits.profileName} aria-invalid={Boolean(state.fieldErrors?.firstName)} aria-describedby={state.fieldErrors?.firstName ? `${id}-first` : undefined} />{state.fieldErrors?.firstName && <span id={`${id}-first`} className="form-error">{state.fieldErrors.firstName}</span>}</label>
-      <label>Last Name<input name="lastName" placeholder={inputPlaceholders.lastName} value={fields.lastName} onChange={(event) => updateField("lastName", event.target.value)} required maxLength={inputLimits.profileName} aria-invalid={Boolean(state.fieldErrors?.lastName)} aria-describedby={state.fieldErrors?.lastName ? `${id}-last` : undefined} />{state.fieldErrors?.lastName && <span id={`${id}-last`} className="form-error">{state.fieldErrors.lastName}</span>}</label>
+      <TextField label="First Name" autoFocus name="firstName" placeholder={inputPlaceholders.firstName} value={fields.firstName} onChange={(event) => updateField("firstName", event.target.value)} required maxLength={inputLimits.profileName} aria-invalid={Boolean(state.fieldErrors?.firstName)} aria-describedby={state.fieldErrors?.firstName ? `${id}-first` : undefined}>{state.fieldErrors?.firstName && <span id={`${id}-first`} className="form-error">{state.fieldErrors.firstName}</span>}</TextField>
+      <TextField label="Last Name" name="lastName" placeholder={inputPlaceholders.lastName} value={fields.lastName} onChange={(event) => updateField("lastName", event.target.value)} required maxLength={inputLimits.profileName} aria-invalid={Boolean(state.fieldErrors?.lastName)} aria-describedby={state.fieldErrors?.lastName ? `${id}-last` : undefined}>{state.fieldErrors?.lastName && <span id={`${id}-last`} className="form-error">{state.fieldErrors.lastName}</span>}</TextField>
     </div><div className="server-birth-profile-row">
       <BirthDateField max={today} error={state.fieldErrors?.dateOfBirth} />
       <div className="form-field server-profile-type-field"><label htmlFor={`${id}-kind`}>Profile Type</label><select id={`${id}-kind`} name="kind" value={kind} onChange={(event) => setKind(event.target.value as typeof kind)}><option value="MINOR">Child</option><option value="ADULT">Adult</option></select></div>
@@ -48,7 +50,7 @@ function ServerProfileForm({ accounts, today, onSaved, onPendingChange, onCancel
         <span className="field-help" id={`${id}-account-help`}>{fields.accountId ? "This adult can view their serving schedule and manage availability." : "Choose an existing account, or link one later."}</span>{state.fieldErrors?.accountId && <span className="form-error">{state.fieldErrors.accountId}</span>}
       </div> : <div className="form-field"><label htmlFor={`${id}-manager`}>Parent Or Guardian Account</label><select id={`${id}-manager`} name="managerId" value={fields.managerId} onChange={(event) => updateField("managerId", event.target.value)} required aria-invalid={Boolean(state.fieldErrors?.managerId)} aria-describedby={`${id}-manager-help`}><option value="">Choose An Adult</option>{accounts.map((account) => <option key={account.id} value={account.id}>{account.name} ({account.email})</option>)}</select><span className="field-help" id={`${id}-manager-help`}>This adult manages the child’s availability and assignments.</span>{state.fieldErrors?.managerId && <span className="form-error">{state.fieldErrors.managerId}</span>}</div>}
     </fieldset></div>
-    {state.message && !state.success && <p className="form-error" role="alert">{state.message}</p>}
+    <FormFeedback result={state} errorOnly />
     <div className="dialog-actions"><button type="button" className="quiet-button" disabled={pending} onClick={onCancel}>Cancel</button><button type="submit" disabled={pending} aria-busy={pending}>{pending ? <><ButtonSpinner />Saving…</> : <><NavigationIcon name="plus" />Add Server</>}</button></div>
   </form>;
 }

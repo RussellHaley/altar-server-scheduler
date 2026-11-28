@@ -3,11 +3,11 @@
 import { useLayoutEffect, useRef } from "react";
 import Image from "next/image";
 import coatOfArms from "@/assets/branding/ordinariate-coat-of-arms.png";
-import guildMedal from "@/assets/branding/saint-stephen-medal.webp";
+import guildMedal from "@/assets/branding/saint-stephen-medal.avif";
 import { LoadingLink } from "./loading-link";
 
 // Keep the browser fallback bounded if development refresh briefly replaces the stylesheet.
-const medalFallbackWidth = 160;
+const medalFallbackWidth = 132;
 
 export function GuildHeader({ homeHref }: { homeHref: "/account" | "/signin" }) {
   const header = useRef<HTMLElement>(null);
@@ -35,7 +35,7 @@ export function GuildHeader({ homeHref }: { homeHref: "/account" | "/signin" }) 
   }, []);
   return <header ref={header} className="guild-header">
     <div className="guild-header-inner">
-      <LoadingLink className="guild-medal" href={homeHref} aria-label={homeHref === "/account" ? "My Schedule" : "Sign In"} pendingLabel="Opening landing page…" keepContentWhilePending><Image src={guildMedal} width={medalFallbackWidth} alt="Guild of Saint Stephen medal" priority unoptimized sizes="(max-width: 700px) 76px, (max-width: 1000px) 128px, 160px" /></LoadingLink>
+      <LoadingLink className="guild-medal" href={homeHref} aria-label={homeHref === "/account" ? "My Schedule" : "Sign In"} pendingLabel="Opening landing page…" keepContentWhilePending><Image src={guildMedal} width={medalFallbackWidth} alt="Guild of Saint Stephen medal" priority unoptimized sizes="(max-width: 700px) 63px, (max-width: 1000px) 106px, 132px" /></LoadingLink>
       <a className="guild-identity" href="/" aria-label="Guild of Saint Stephen home">
         <span className="guild-name">GUILD OF SAINT STEPHEN</span>
         <span className="guild-subtitle">ALTAR SERVER SCHEDULER</span>

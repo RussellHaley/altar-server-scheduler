@@ -1,3 +1,4 @@
+import { TextField } from "@/components/text-field";
 import { inputLimits } from "@/lib/input-limits";
 import { inputPlaceholders } from "@/lib/input-placeholders";
 import { minutesPerHour } from "@/lib/time-units";
@@ -31,7 +32,7 @@ export default async function AccountPage() {
     <p><a href="/account">← My Schedule</a></p><header className="page-heading-actions"><h1>Household &amp; Settings</h1></header>
     <div className="grid">
       <section className="card"><h2>Contact</h2><dl className="details"><dt>Email</dt><dd>{account.email}</dd></dl>
-        <form action={updateOwnAccountContact} className="form"><fieldset className="form-fields-two"><label className="field-full">Full Name <input name="displayName" placeholder={inputPlaceholders.fullName} defaultValue={account.displayName} maxLength={inputLimits.accountName} required /></label><label>Primary phone <input name="phonePrimary" placeholder={inputPlaceholders.phone} type="tel" defaultValue={account.phonePrimary ?? ""} /></label><label>Secondary phone <input name="phoneSecondary" placeholder={inputPlaceholders.phone} type="tel" defaultValue={account.phoneSecondary ?? ""} /></label></fieldset><button type="submit">Update contact</button></form>
+        <form action={updateOwnAccountContact} className="form"><fieldset className="form-fields-two"><TextField label="Full Name" fieldClassName="field-full" name="displayName" placeholder={inputPlaceholders.fullName} defaultValue={account.displayName} maxLength={inputLimits.accountName} required /><TextField label="Primary phone" hint="Include the area code." name="phonePrimary" placeholder={inputPlaceholders.phone} type="tel" defaultValue={account.phonePrimary ?? ""} /><TextField label="Secondary phone" hint="Include the area code." name="phoneSecondary" placeholder={inputPlaceholders.phone} type="tel" defaultValue={account.phoneSecondary ?? ""} /></fieldset><button type="submit">Update contact</button></form>
       </section>
       <section className="card"><h2>Household profiles</h2>{householdProfiles.length === 0 ? <UnlinkedServerProfile embedded accountId={account.id} email={account.email} administrator={session.user.isAdministrator} /> : <ul className="plain-list">{householdProfiles.map((profile) => <li key={profile.id}><span><strong>{displayName(profile)}</strong><small>{profile.kind === "MINOR" ? "Child" : "Adult"} · {profile.status.toLowerCase()}</small></span></li>)}</ul>}</section>
     </div>

@@ -1,5 +1,7 @@
 "use client";
 
+import { TextField } from "./text-field";
+import { FormFeedback } from "./form-feedback";
 import { inputPlaceholders } from "@/lib/input-placeholders";
 
 import { useSaveFeedback } from "./save-feedback";
@@ -14,8 +16,8 @@ export function AccountNameForm() {
   const feedback = useSaveFeedback<HTMLFormElement>(state);
   return <form ref={feedback} action={action} className="account-name-form" id="invitation-sender-name">
     <p>Add your name so invitations show who sent them.</p>
-    <label>Your name<input name="displayName" placeholder={inputPlaceholders.fullName} autoComplete="name" required maxLength={inputLimits.accountName} /></label>
+    <TextField label="Your name" name="displayName" placeholder={inputPlaceholders.fullName} autoComplete="name" required maxLength={inputLimits.accountName} />
     <button type="submit" className="quiet-button" disabled={pending}>{pending ? "Saving…" : "Save name"}</button>
-    {state.message && <p role={state.success ? "status" : "alert"}>{state.message}</p>}
+    <FormFeedback result={state} />
   </form>;
 }

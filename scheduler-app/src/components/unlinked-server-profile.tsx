@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { TextField } from "./text-field";
 
 export function UnlinkedServerProfile({ accountId, email, administrator, embedded = false }: { accountId: string; email: string; administrator: boolean; embedded?: boolean }) {
   const [copied, setCopied] = useState(false);
@@ -22,7 +23,7 @@ export function UnlinkedServerProfile({ accountId, email, administrator, embedde
       <p>Your scheduler can connect your profile or add the children you manage. Copy this request and send it to them.</p>
       <button type="button" onClick={copyRequest} data-tooltip="Copy a request containing your sign-in email to send to your scheduler">{copied ? "Copy Again" : "Copy Request"}</button>
       {copied && <p role="status">Request copied. Send it to your scheduler.</p>}
-      {copyFailed && <><p role="alert">Copy isn’t available. Select and copy the request below.</p><textarea readOnly aria-label="Request to your scheduler" value={request} rows={4} /></>}
+      {copyFailed && <><p role="alert">Copy isn’t available. Select and copy the request below.</p><TextField multiline label="Request to your scheduler" readOnly value={request} rows={4} /></>}
     </>}
   </Container>;
 }

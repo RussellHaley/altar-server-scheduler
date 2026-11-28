@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ButtonSpinner } from "./button-spinner";
+import { PendingButtonContent } from "./pending-button-content";
 
 const pendingLabel = "Reloading…";
 
@@ -18,10 +18,7 @@ export function ReloadPageButton({ className }: { className?: string }) {
 
   return <>
     <button type="button" className={className} disabled={reloading} aria-busy={reloading} onClick={() => setReloading(true)}>
-      <span className="reload-page-button-content">
-        <span className="reload-page-button-size" aria-hidden="true"><ButtonSpinner />{pendingLabel}</span>
-        <span>{reloading ? <><ButtonSpinner />{pendingLabel}</> : "Reload Page"}</span>
-      </span>
+      <PendingButtonContent pending={reloading} pendingLabel={pendingLabel}>Reload Page</PendingButtonContent>
     </button>
     <span className="visually-hidden" role="status" aria-live="polite">{reloading ? pendingLabel : ""}</span>
   </>;

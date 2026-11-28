@@ -31,6 +31,10 @@
   --brand-gold: #B69A65;
   --brand-gold-highlight: #D2B469;
   --brand-text: #172B42;
+  --input-placeholder-color: #767676;
+  --input-label-lift: 2px;
+  --input-label-scale: .95;
+  --input-placeholder-slide: 8px;
   --brand-white: #FFFFFF;
   --brand-border: #d9cec4;
   --sidebar-width: 224px;
@@ -78,7 +82,7 @@ button, input, select { font: inherit; padding: .55rem var(--control-inline-padd
 
 /* Shared Guild branding; the original artwork retains its native proportions. */
 /* A common content height keeps both rules, the lettering and the coat of arms aligned. */
-.guild-header { --guild-edge-inset: 24px; --guild-column-gap: 24px; --guild-medal-width: 160px; --guild-medal-source-width: 1122; --guild-medal-art-left: 141; --guild-medal-art-width: 835; --guild-medal-overhang: 34px; color: var(--brand-ivory); background: var(--guild-header-fill); border-bottom: var(--guild-header-rule-width) solid var(--brand-gold); position: relative; z-index: var(--layer-brand-header); overflow: visible; }
+.guild-header { --guild-edge-inset: 24px; --guild-column-gap: 24px; --guild-medal-width: 132px; --guild-medal-source-width: 344; --guild-medal-art-left: 2; --guild-medal-art-width: 342; --guild-medal-overhang: 26px; color: var(--brand-ivory); background: var(--guild-header-fill); border-bottom: var(--guild-header-rule-width) solid var(--brand-gold); position: relative; z-index: var(--layer-brand-header); overflow: visible; }
 .guild-header::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .035; background-image: repeating-linear-gradient(0deg, var(--brand-ivory) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, var(--brand-ivory) 0 1px, transparent 1px 3px); }
 .guild-header-inner { width: min(100%, var(--site-layout-width)); min-height: 170px; margin: 0; padding: var(--guild-padding) var(--guild-edge-inset); display: grid; grid-template-columns: calc(var(--guild-medal-width) * var(--guild-medal-art-width) / var(--guild-medal-source-width)) minmax(0, 1fr) auto; align-items: center; gap: var(--guild-column-gap); position: relative; overflow: visible; }
 .guild-medal { height: var(--guild-content-height); position: relative; z-index: 1; overflow: visible; }
@@ -114,6 +118,8 @@ button, input[type="button"], input[type="submit"], a[role="button"], .serving-b
 button:disabled { cursor: default; opacity: .7; }
 button[aria-busy="true"] { cursor: progress; opacity: 1; }
 input, select, textarea { max-width: 100%; min-width: 0; color: var(--brand-text); background: var(--brand-white); border-color: var(--brand-border); }
+/* Keep hints distinct from entered text, with consistent opacity across browsers. */
+input::placeholder, textarea::placeholder { color: var(--input-placeholder-color); opacity: 1; }
 input[type="date"], input[type="time"], input[type="email"], input[type="text"], input[type="tel"], select, textarea { font-size: 1rem; }
 .card { background: var(--brand-white); border-color: var(--brand-border); }
 .quiet-button { --secondary-ink: var(--brand-burgundy); --secondary-pressed-ink: var(--brand-burgundy-dark); color: var(--secondary-ink); border-color: var(--secondary-ink); background: var(--brand-white); }
@@ -143,7 +149,7 @@ input[type="date"], input[type="time"], input[type="email"], input[type="text"],
 .unavailable-list small { font-size: 13px; color: var(--brand-navy-highlight); }
 .serving-text-button { border: 0; background: transparent; color: var(--brand-burgundy); padding: 6px 0; min-height: var(--control-height); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 1000px) {
-  .guild-header { --guild-column-gap: 16px; --guild-medal-width: 128px; --guild-medal-overhang: 32px; }
+  .guild-header { --guild-column-gap: 16px; --guild-medal-width: 106px; --guild-medal-overhang: 26px; }
   .guild-identity { padding-left: 16px; }
   .guild-name { font-size: 29px; }
   .guild-subtitle { font-size: 15px; letter-spacing: .16em; }
@@ -153,7 +159,7 @@ input[type="date"], input[type="time"], input[type="email"], input[type="text"],
   .ordinariate-name { font-size: 12px; }
 }
 @media (max-width: 700px) {
-  .guild-header { --guild-medal-width: 76px; --guild-edge-inset: 16px; }
+  .guild-header { --guild-medal-width: 63px; --guild-edge-inset: 16px; }
   .guild-header-inner { grid-template-columns: calc(var(--guild-medal-width) * var(--guild-medal-art-width) / var(--guild-medal-source-width)) minmax(0, 1fr); gap: 14px 12px; min-height: auto; padding: 20px var(--guild-edge-inset); }
   .guild-medal { grid-column: 1; grid-row: 1 / span 2; display: flex; align-items: center; justify-content: flex-start; height: 106px; align-self: center; }
   .guild-medal img { height: auto; position: relative; bottom: auto; flex-shrink: 0; }
@@ -436,9 +442,9 @@ input[type="date"], input[type="time"], input[type="email"], input[type="text"],
 .list-search-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
 .list-search-heading h2 { margin: 0; color: var(--brand-navy); }
 .list-search-control { display: flex; align-items: center; gap: 8px; flex: 0 1 400px; max-width: 100%; }
-.list-search-field { position: relative; display: block; flex: 1; min-width: 0; }
+.list-search-field { --search-text-inset: 40px; --text-field-placeholder-inset: var(--search-text-inset); position: relative; display: block; flex: 1; min-width: 0; }
 .list-search-field > .sidebar-icon { position: absolute; top: 12px; left: 12px; width: 20px; height: 20px; color: var(--brand-navy-highlight); pointer-events: none; }
-.list-search-field input { width: 100%; min-height: var(--control-height); padding-left: 40px; border-radius: 3px; font-size: 16px; }
+.list-search-field input { width: 100%; min-height: var(--control-height); padding-left: var(--search-text-inset); border-radius: 3px; font-size: 16px; }
 .list-search-control button { min-height: var(--control-height); border-radius: 3px; }
 .list-match-count { margin: 10px 0; font-size: 14px; color: var(--brand-navy-highlight); }
 .list-search-empty { padding: 18px 0; margin: 0; border-top: 1px solid var(--brand-border); color: var(--brand-navy); overflow-wrap: anywhere; }
@@ -483,6 +489,12 @@ input[type="date"], input[type="time"], input[type="email"], input[type="text"],
 .rota-publication-switch > span { width: var(--publication-thumb-size); height: var(--publication-thumb-size); flex-shrink: 0; border-radius: 50%; background: var(--brand-white); translate: 0 0; transition: translate var(--motion-standard) var(--motion-easing); }
 .rota-publication-control[aria-checked="true"] .rota-publication-switch { background: var(--brand-navy); }
 .rota-publication-control[aria-checked="true"] .rota-publication-switch > span { translate: calc(var(--publication-track-width) - 2 * (var(--publication-track-inset) + var(--publication-track-stroke)) - var(--publication-thumb-size)) 0; }
+/* The thumb symbol follows the confirmed switch state, including after a guarded save. */
+.switch-thumb { --switch-symbol-stroke: 1.5px; position: relative; color: var(--brand-navy); }
+.switch-thumb::before, .switch-thumb::after { content: ""; position: absolute; inset: 50% auto auto 50%; width: 50%; height: var(--switch-symbol-stroke); border-radius: var(--switch-symbol-stroke); background: currentColor; transform: translate(-50%, -50%); }
+.switch-thumb::after { transform: translate(-50%, -50%) rotate(0deg) scaleX(0); transition: transform var(--motion-standard) var(--motion-easing); }
+[role="switch"][aria-checked="true"] .switch-thumb::after { transform: translate(-50%, -50%) rotate(90deg) scaleX(1); }
+@media (prefers-reduced-motion: reduce) { .switch-thumb::after { transition: none; } }
 @media (prefers-reduced-motion: reduce) { .rota-publication-switch, .rota-publication-switch > span { transition: none; } }
 .rota-history { margin-top: 28px; }
 .rota-history > summary { display: flex; gap: 12px; align-items: center; min-height: var(--control-height); margin-bottom: 14px; color: var(--brand-navy); font-size: 20px; font-weight: 600; }
@@ -736,12 +748,13 @@ body > .site-page-layout:has(> .auth-page) { display: grid; }
 .mass-position-row:target::before { content: ""; position: absolute; inset: calc(var(--position-row-padding) - var(--position-highlight-gap) - var(--position-highlight-stroke)) calc(-1 * (var(--position-highlight-gap) + var(--position-highlight-stroke))); border: var(--position-highlight-stroke) solid var(--brand-gold); pointer-events: none; }
 .mass-position-row .slot-role { min-width: 0; }
 .mass-position-row .slot-role strong { font-size: 16px; }
-.mass-admin-page .position-assignment-control { display: grid; grid-template-columns: minmax(0, 1fr) var(--assignment-actions-width); gap: 8px 20px; align-items: center; }
+.mass-admin-page .position-assignment-control { display: grid; grid-template-columns: minmax(0, 1fr) minmax(max-content, var(--assignment-actions-width)); gap: 8px 20px; align-items: center; }
 .assignment-field { min-width: 0; }
 .assignment-select-form { margin: 0; }
 .assignment-select-form label { display: block; }
 .assignment-select-form select { width: 100%; min-width: 0; min-height: var(--control-height); font-weight: 400; }
-.assignment-actions { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px; }
+.assignment-actions { --assignment-action-gap: 8px; display: flex; justify-content: flex-end; align-items: center; flex-wrap: nowrap; gap: var(--assignment-action-gap); }
+.assignment-actions > * { flex: 0 0 auto; }
 .assignment-actions form { margin: 0; }
 .assignment-actions button { min-height: var(--control-height); white-space: nowrap; }
 .assignment-actions > button { min-width: 76px; }
@@ -767,8 +780,10 @@ body > .site-page-layout:has(> .auth-page) { display: grid; }
   .mass-admin-heading { align-items: flex-start; }
   .mass-admin-heading .mass-edit-control { margin-left: 0; }
   .mass-admin-page .position-assignment-control { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .assignment-actions { justify-content: flex-start; }
-  .assignment-actions > button { min-width: 90px; }
+  .assignment-actions { justify-content: flex-start; --button-padding-inline: var(--assignment-action-gap); --button-content-gap: calc(var(--assignment-action-gap) / 2); gap: calc(var(--assignment-action-gap) / 2); }
+  .assignment-actions button { font-size: 14px; }
+  .assignment-actions .button-spinner { width: 14px; height: 14px; }
+  .assignment-actions > button { min-width: var(--control-height); }
   .mass-page-navigation { align-items: flex-start; }
 }
 .service-form-fields { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 14px; }
@@ -897,7 +912,6 @@ a[href], summary, [role="button"] { cursor: pointer; }
 .withdraw-mass-trigger:focus-visible { outline: 2px solid var(--brand-gold); outline-offset: 2px; }
 
 .replacement-agreement { display: flex !important; flex-direction: row; align-items: center; gap: 10px; min-height: var(--control-height); font-size: 15px; }
-.replacement-agreement input { width: 20px; height: 20px; flex: 0 0 20px; }
 .calendar-withdrawal-undo { display: flex; align-items: center; gap: 8px; margin: 0; padding: 4px 6px; border-top: 1px solid var(--brand-border); background: var(--brand-cream); color: var(--brand-navy-highlight); font-size: 13px; line-height: 1.4; }
 .calendar-withdrawal-undo > span { min-width: 0; overflow-wrap: anywhere; }
 .calendar-withdrawal-undo > button { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--control-height); min-width: var(--control-height); margin-left: auto; padding: 8px; font-size: 13px; border-radius: 3px; }
@@ -958,7 +972,7 @@ a[href], summary, [role="button"] { cursor: pointer; }
 .guild-page-loading { display: grid; place-items: center; min-height: 320px; padding: 24px; }
 .guild-loading-panel { display: grid; justify-items: center; gap: 10px; width: min(100%, 360px); padding: 28px 24px; color: var(--brand-navy); text-align: center; }
 .guild-loading-emblem { position: relative; display: grid; place-items: center; width: 112px; height: 112px; margin-bottom: 8px; }
-.guild-loading-emblem img { display: block; width: 76px; height: auto; }
+.guild-loading-emblem img { display: block; width: 63px; height: auto; }
 .guild-loading-emblem::before, .guild-loading-emblem::after { content: ""; position: absolute; inset: 0; border: 2px solid var(--brand-navy); border-top-color: var(--brand-burgundy); border-right-color: var(--brand-gold); border-radius: 50%; animation: guild-loading-orbit 1.8s linear infinite; }
 .guild-loading-emblem::after { inset: -6px; border-width: 1px; border-color: transparent; border-bottom-color: var(--brand-cream); animation-direction: reverse; animation-duration: 2.8s; }
 .guild-loading-panel .guild-loading-identity { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
@@ -1211,11 +1225,8 @@ summary.service-week-heading .service-week-date { font-size: 15px; }
 .server-qualification-table [data-context-role="true"] { box-shadow: inset 2px 0 var(--brand-gold), inset -2px 0 var(--brand-gold); }
 
 .qualification-checkbox { position: relative; display: inline-flex; align-items: center; justify-content: center; width: var(--control-height); height: var(--control-height); cursor: pointer; }
-.qualification-checkbox input[type="checkbox"] { width: 22px; height: 22px; min-height: 0; margin: 0; accent-color: var(--brand-navy); cursor: pointer; }
 .qualification-checkbox:has(input:disabled) { cursor: default; }
 .qualification-checkbox input:disabled { cursor: default; }
-.qualification-checkbox input:focus-visible { outline: 2px solid var(--brand-burgundy); outline-offset: 4px; }
-.qualification-checkbox .button-spinner { position: absolute; right: -4px; width: 14px; height: 14px; color: var(--brand-navy); }
 
 .server-last-served { white-space: nowrap; font-variant-numeric: tabular-nums; }
 
@@ -1496,7 +1507,71 @@ a[href]:not(:where([role="button"], .sidebar-item, .guild-medal, .guild-identity
 .calendar-import-recovery p { margin-top: 0; }
 
 /* Reserve pending content without painting or animating its sizing copy. */
-.reload-page-button-content { display: grid; }
-.reload-page-button-content > span { grid-area: 1 / 1; display: inline-flex; align-items: center; justify-content: center; gap: var(--button-content-gap); }
-.reload-page-button-size { visibility: hidden; }
-.reload-page-button-size .button-spinner { animation: none; }
+.pending-button-content { display: grid; }
+.pending-button-content > span { grid-area: 1 / 1; display: inline-flex; align-items: center; justify-content: center; gap: var(--button-content-gap); }
+.pending-button-size { visibility: hidden; }
+.pending-button-size .button-spinner { animation: none; }
+
+/* Text entry shares focus feedback without moving the field or delaying its keyboard outline. */
+:where(input:not([type]), input:is([type="text"], [type="email"], [type="tel"], [type="url"], [type="password"], [type="search"], [type="number"]), textarea) {
+  transition: border-color var(--motion-fast) var(--motion-easing), box-shadow var(--motion-fast) var(--motion-easing), background-color var(--motion-fast) var(--motion-easing);
+  &:focus:not(:disabled, [readonly]) { border-color: var(--brand-navy); box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand-navy) 15%, transparent); }
+  &:focus-visible { outline: 2px solid var(--brand-navy); outline-offset: 2px; }
+  &[aria-invalid="true"] { border-color: var(--brand-burgundy); }
+  @media (prefers-reduced-motion: reduce) { transition: none; }
+}
+
+/* The message row stays mounted for validation and saved feedback, including empty live regions. */
+.form-feedback { min-block-size: 1.5em; margin: 0; font-size: 14px; font-weight: 400; line-height: 1.5; }
+@media (max-width: 600px) { .form-feedback { min-block-size: 3em; } }
+
+.text-field { display: grid; align-content: start; gap: var(--field-gap); min-width: 0; }
+.service-editor-fields > .text-field { font-size: 14px; }
+.text-field-label { min-block-size: 1.5em; font-weight: 600; line-height: 1.5; }
+.text-field-entry { position: relative; min-width: 0; font-size: 16px; }
+.text-field-entry > :is(input, textarea) { display: block; width: 100%; min-width: 0; }
+/* Match the first text line while preserving native multiline entry and vertical resizing. */
+.text-field-entry-multiline > textarea { padding: .55rem var(--control-inline-padding); font: inherit; line-height: 1.5; resize: vertical; }
+.text-field-entry-multiline > .text-field-placeholder { align-items: start; padding-block: calc(.55rem + 1px); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+/* Hints retain their space and accessible description while focus reveals their visual guidance. */
+.text-field-hint { min-block-size: 1.5em; opacity: 0; transition: opacity var(--motion-standard) var(--motion-easing); }
+.text-field:focus-within .text-field-hint { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .text-field-hint { transition: none; } }
+
+/* Labels float inside their reserved row; placeholders and field geometry remain unchanged. */
+.text-field-label { transform-origin: left top; transition: translate var(--motion-standard) var(--motion-easing), scale var(--motion-standard) var(--motion-easing); }
+:where(.text-field:focus-within, .text-field:has(> .text-field-entry > :is(input, textarea):not(:placeholder-shown)), .text-field:has(> .text-field-entry > :is(input, textarea):autofill)) > .text-field-label { translate: 0 calc(-1 * var(--input-label-lift)); scale: var(--input-label-scale); }
+@media (prefers-reduced-motion: reduce) { .text-field-label { translate: none; scale: 1; transition: none; } }
+
+/* Keep the native placeholder for assistive technology and no-CSS fallback. The decorative
+   copy provides portable translation without changing input text, padding or hit targets. */
+.text-field-entry:has(> .text-field-placeholder) > :is(input, textarea)::placeholder { color: transparent; }
+.text-field-placeholder { position: absolute; inset-block: 0; inset-inline-start: var(--text-field-placeholder-inset, calc(var(--control-inline-padding) + 1px)); inset-inline-end: calc(var(--control-inline-padding) + 1px); display: flex; align-items: center; overflow: clip; white-space: nowrap; color: var(--input-placeholder-color); font-weight: 400; pointer-events: none; user-select: none; opacity: 0; translate: calc(-1 * var(--input-placeholder-slide)) 0; transition: opacity var(--motion-standard) var(--motion-easing), translate var(--motion-standard) var(--motion-easing); }
+.text-field-entry:has(> :is(input, textarea):placeholder-shown:not(:focus)) > .text-field-placeholder { opacity: 1; translate: none; }
+/* Clearing restores the example without requiring focus to leave the field. */
+.text-field-entry[data-placeholder-restored]:has(> :is(input, textarea):placeholder-shown) > .text-field-placeholder { opacity: 1; translate: none; }
+/* Typing hides the decorative example immediately, even during a focus transition. */
+.text-field-entry:has(> :is(input, textarea):not(:placeholder-shown)) > .text-field-placeholder { visibility: hidden; }
+.text-field-entry:dir(rtl) > .text-field-placeholder { translate: var(--input-placeholder-slide) 0; }
+.text-field-entry:dir(rtl):has(> :is(input, textarea):placeholder-shown:not(:focus)) > .text-field-placeholder { translate: none; }
+.text-field-entry:dir(rtl)[data-placeholder-restored]:has(> :is(input, textarea):placeholder-shown) > .text-field-placeholder { translate: none; }
+@media (prefers-reduced-motion: reduce) { .text-field-placeholder { transition: none; translate: none; } }
+@media (forced-colors: active) { .text-field-placeholder { display: none; } .text-field-entry:has(> .text-field-placeholder) > :is(input, textarea)::placeholder { color: GrayText; } }
+
+/* Native checkboxes share one decorative trace and retain a touch-sized hit target. */
+:root { --motion-checkbox: 845ms; --checkbox-size: 22px; --checkbox-unchecked-border: color-mix(in srgb, #949494 75%, var(--brand-white)); }
+.animated-checkbox { position: relative; display: inline-grid; flex: 0 0 var(--checkbox-size); width: var(--checkbox-size); height: var(--checkbox-size); vertical-align: middle; color: var(--brand-navy); }
+.animated-checkbox > input[type="checkbox"] { position: absolute; inset: 50% auto auto 50%; translate: -50% -50%; width: var(--control-height); height: var(--control-height); min-height: var(--control-height); max-width: none; padding: 0; margin: 0; border: 0; opacity: 0; cursor: pointer; z-index: 1; }
+.animated-checkbox > svg { display: block; width: 100%; height: 100%; pointer-events: none; overflow: visible; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.checkbox-outline { fill: var(--brand-white); stroke: var(--checkbox-unchecked-border); }
+.checkbox-trace { stroke: currentColor; }
+/* Hide round dash end caps when settled unchecked; the erase animation owns opacity until finished. */
+.animated-checkbox:not(:has(input:checked)) .checkbox-trace { opacity: 0; }
+.animated-checkbox:has(input:focus-visible) { outline: 2px solid var(--brand-burgundy); outline-offset: 4px; }
+.animated-checkbox:has(input:disabled) { cursor: default; }
+.animated-checkbox > input:disabled { cursor: default; }
+.animated-checkbox:has(input:disabled:not([aria-busy="true"])) { opacity: .6; }
+@media (forced-colors: active) {
+  .animated-checkbox > svg { display: none; }
+  .animated-checkbox > input[type="checkbox"] { opacity: 1; appearance: auto; width: 100%; height: 100%; min-height: 0; }
+}

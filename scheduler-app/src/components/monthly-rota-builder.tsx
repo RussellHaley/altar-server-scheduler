@@ -1,5 +1,7 @@
 "use client";
 
+import { TextField } from "./text-field";
+import { FormFeedback } from "./form-feedback";
 import { MassRowActions } from "./mass-row-actions";
 import { TrashButton } from "./trash-button";
 
@@ -106,13 +108,13 @@ export function MonthlyRotaBuilder({ initial, templates, existingRotas, today }:
           <ServiceDateField compact weekday={shortDates ? "short" : "long"} value={row.date} min={bounds.start} max={bounds.end} onChange={(date) => { updateRow(row.key, { date }); }} />
           <TimeField label="Mass time" required value={row.time} onValueChange={(time) => updateRow(row.key, { time })} />
           <label>Mass form<select required value={row.templateKey} onChange={(event) => updateRow(row.key, { templateKey: event.target.value })}>{templates.filter((template) => template.key && (!pattern?.templateChoices || pattern.templateChoices.includes(template.key))).map((template) => <option key={template.id} value={template.key!}>{template.name}</option>)}</select></label>
-          <label className="month-service-name-field">Mass name<input placeholder={inputPlaceholders.massName} required maxLength={inputLimits.massName} value={row.name} onChange={(event) => updateRow(row.key, { name: event.target.value })} /><MassLiturgicalDetails colour={row.liturgicalColor} cottaStyle={row.cottaStyle} compact /></label>
+          <TextField label="Mass name" fieldClassName="month-service-name-field" placeholder={inputPlaceholders.massName} required maxLength={inputLimits.massName} value={row.name} onChange={(event) => updateRow(row.key, { name: event.target.value })}><MassLiturgicalDetails colour={row.liturgicalColor} cottaStyle={row.cottaStyle} compact /></TextField>
           <MassRowActions><TrashButton label={`Remove ${row.name} on ${row.date} at ${readableTime(row.time)}`} help="Remove this Mass from the preview. Undo is available until another removal." onClick={() => { setRemoved(row); setRows(rows.filter((candidate) => candidate.key !== row.key)); }} /></MassRowActions>
         </article>;
       }} />
     </>}
     {fileError && <p className="form-error" role="alert">{fileError}</p>}
-    {state.message && <p role={state.success ? "status" : "alert"} className={state.success ? "availability-saved" : "form-error"}>{state.message}</p>}
+    <FormFeedback result={state} />
     <div className="month-save-bar month-builder-footer">
       {removed && <div className="month-removal-feedback"><span role="status">{removed.name} removed.</span><button type="button" className="quiet-button" onClick={() => { setRows([...rows, removed].sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`))); setRemoved(null); }}>Undo Removal</button></div>}
       <div className="month-save-actions"><p className="month-save-count">{rows.length} Masses · will be saved as a draft</p><button ref={extraTrigger} type="button" className="quiet-button add-extra-mass" disabled={pending || Boolean(generated.error)} aria-haspopup="dialog" onClick={() => setAddingExtra(true)}>Add an extra Mass</button><button type="submit" aria-busy={pending} disabled={pending || Boolean(existingRota) || Boolean(generated.error) || !rows.length || !templates.length}>{pending ? <><ButtonSpinner />Adding month…</> : `Add ${monthName}`}</button></div>

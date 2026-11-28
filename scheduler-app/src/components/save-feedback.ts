@@ -7,6 +7,11 @@ import { animateUi } from "@/lib/ui-motion";
 export function animateSaveFeedback(element: HTMLElement | null) {
   if (!element) return;
   const style = getComputedStyle(element);
+  for (const message of element.querySelectorAll<HTMLElement>('[role="status"], .assignment-saved, .availability-saved')) {
+    if (message.textContent?.trim() && !message.closest('.form-feedback, .visually-hidden')) {
+      animateUi(message, [{ opacity: .25 }, { opacity: 1 }], { id: "input-save-confirmation", durationToken: "--motion-feedback" });
+    }
+  }
   const targets = element.tagName === "TR" ? [...element.children] : [element];
   for (const target of targets) {
     animateUi(target, [{ backgroundColor: style.getPropertyValue("--brand-cream").trim() }, { backgroundColor: getComputedStyle(target).backgroundColor }], { id: "save-feedback", durationToken: "--motion-feedback", easing: "ease-out" });

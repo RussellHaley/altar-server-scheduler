@@ -1,5 +1,9 @@
 "use client";
 
+import { Checkbox } from "./checkbox";
+
+import { TextField } from "./text-field";
+
 import { ButtonSpinner } from "@/components/button-spinner";
 
 import { inputPlaceholders } from "@/lib/input-placeholders";
@@ -45,14 +49,14 @@ export function ServiceForm({ rotaId, templates, initial, min, max, configuratio
     <fieldset className="service-form-fields" disabled={pending}>
     {published && <p className="service-form-notice">This rota is published. Saved changes will be visible immediately.</p>}
     {configuration && <label>Usual Mass pattern<select value={patternId} onChange={(event) => { const rule = configuration.rules.find((candidate) => candidate.id === event.target.value); setPattern(event.target.value); setCustomTime(false); setOneOff(false); if (rule) { setName(rule.name); applyDefaults(rule, date); } }}><option value="">One-off / custom Mass</option>{configuration.rules.map((rule) => <option key={rule.id} value={rule.id}>{rule.name}</option>)}</select></label>}
-    <div className="service-editor-fields"><label>Mass name<input name="name" placeholder={inputPlaceholders.massName} required maxLength={inputLimits.massName} value={name} onChange={(event) => setName(event.target.value)} /></label>
+    <div className="service-editor-fields"><TextField label="Mass name" name="name" placeholder={inputPlaceholders.massName} required maxLength={inputLimits.massName} value={name} onChange={(event) => setName(event.target.value)} />
       <label>Mass form{initial.hasAssignments ? <><input type="hidden" name="templateId" value={templateId} /><select value={templateId} disabled><option value={templateId}>{templates.find((template) => template.id === templateId)?.name ?? "Existing form"}</option></select><span className="field-help">Clear assignments before changing the form.</span></> : <select name="templateId" required value={templateId} onChange={(event) => setTemplate(event.target.value)}><option value="">Choose a Mass form</option>{templates.filter((template) => !pattern?.templateChoices || (template.key && pattern.templateChoices.includes(template.key))).map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}</select>}</label>
       <ServiceDateField name="date" value={date} min={min} max={max} onChange={(value) => { setDate(value); if (pattern && !customTime && /^\d{4}-\d{2}-\d{2}$/.test(value)) applyDefaults(pattern, value); }} />
       <TimeField label="Mass time" name="time" required value={time} onValueChange={(time) => { setTime(time); setCustomTime(true); }} />
       <MassAppearanceFields colour={colour} cottaStyle={cottaStyle} onColourChange={setColour} onCottaChange={setCottaStyle} /></div>
     {defaults?.explanation && <p className="field-help">{defaults.explanation} · {readableTime(defaults.time ?? "")}</p>}
     {customTime && pattern && <p className="field-help">Custom time retained. <button type="button" className="serving-text-button" onClick={() => { applyDefaults(pattern, date); setCustomTime(false); }}>Use usual time</button></p>}
-    {wrongWeekday && <div className="service-form-notice"><p>This is {selectedWeekday && selectedWeekday[0].toUpperCase() + selectedWeekday.slice(1)}. The selected pattern is for {pattern?.weekdays.map((day) => day[0].toUpperCase() + day.slice(1)).join(", ")}.</p><label className="date-range-toggle"><input type="checkbox" checked={oneOff} onChange={(event) => setOneOff(event.target.checked)} />Use this date as a one-off exception</label></div>}
+    {wrongWeekday && <div className="service-form-notice"><p>This is {selectedWeekday && selectedWeekday[0].toUpperCase() + selectedWeekday.slice(1)}. The selected pattern is for {pattern?.weekdays.map((day) => day[0].toUpperCase() + day.slice(1)).join(", ")}.</p><label className="date-range-toggle"><Checkbox checked={oneOff} onChange={(event) => setOneOff(event.target.checked)} />Use this date as a one-off exception</label></div>}
     <p className="service-live-summary" aria-live="polite">{readableDate(date)} · <strong>{readableTime(time)}</strong> · {templates.find((template) => template.id === templateId)?.name ?? "Choose a Mass form"}{!initial.id && templateId && <StaffingBadge startsAt={{ date, time }} status={massStaffing(templates.find((template) => template.id === templateId)?.key, [])} />}</p>
     <MassLiturgicalDetails colour={colour} cottaStyle={cottaStyle} />
     {initial.id && <p className="field-help">Date and time changes keep the existing positions and server assignments.</p>}

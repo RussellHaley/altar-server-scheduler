@@ -1,6 +1,6 @@
 "use client";
 
-import { ButtonSpinner } from "@/components/button-spinner";
+import { Checkbox } from "./checkbox";
 
 import { animateSaveFeedback } from "./save-feedback";
 
@@ -50,7 +50,7 @@ export function ServerList({ profiles, title, roles, highlightedRoleId }: { prof
       heading: "Last served", details: ["Most recent past Mass with a recorded assignment."],
       status: active ? sort.direction === "descending" ? "Newest first" : "Oldest first" : undefined,
       action: next === "descending" ? "Sort newest first." : "Sort oldest first.",
-      note: "Published or archived rotas only. Cancelled and unavailable assignments are excluded. Attendance is not recorded.",
+      note: "Includes unpublished rotas. Cancelled or replaced rotas and cancelled or unavailable assignments are excluded. Attendance is not recorded.",
     } : {
       heading: accessibleLabel, details: ["A checked box means the server is approved for this role."],
       status: active ? sort.direction === "descending" ? "Qualified servers first" : "Unqualified servers first" : undefined,
@@ -99,7 +99,7 @@ export function ServerList({ profiles, title, roles, highlightedRoleId }: { prof
                 action: busy ? undefined : enabled ? "Uncheck to revoke this qualification." : role.active ? "Check to grant this qualification." : "This qualification is inactive.",
                 note: busy ? "Please wait for the save to finish." : "Changes save immediately. Existing Mass assignments are kept.",
               });
-              return <td key={role.id} className="qualification-cell" data-role-id={role.id} data-context-role={role.id === highlightedRoleId || undefined}><label className="qualification-checkbox" {...help}><input type="checkbox" {...help} checked={enabled} aria-label={`${role.name} qualification for ${profile.name}`} aria-busy={busy} disabled={busy || !role.active && !enabled} onChange={(event) => toggle(profile, role, event.currentTarget.closest("td"))} />{busy && <ButtonSpinner />}</label></td>;
+              return <td key={role.id} className="qualification-cell" data-role-id={role.id} data-context-role={role.id === highlightedRoleId || undefined}><label className="qualification-checkbox" {...help}><Checkbox {...help} checked={enabled} aria-label={`${role.name} qualification for ${profile.name}`} aria-busy={busy} disabled={busy || !role.active && !enabled} onChange={(event) => toggle(profile, role, event.currentTarget.closest("td"))} /></label></td>;
             })}
           </tr>)}{!matches.length && <tr><td colSpan={roles.length + 2} className="list-search-empty">{records.length ? <>No servers match “{query.trim()}”. Try a name or serving role.</> : "No server profiles yet. Use Add Server to create one."}</td></tr>}</AnimatedTableBody>
       </AdminTable>

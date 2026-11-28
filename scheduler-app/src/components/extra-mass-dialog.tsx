@@ -1,5 +1,7 @@
 "use client";
 
+import { TextField } from "./text-field";
+
 import { inputPlaceholders } from "@/lib/input-placeholders";
 
 import { TimeField } from "./time-field";
@@ -55,7 +57,7 @@ export function ExtraMassDialog({ min, max, initialDate, monthName, templates, o
         <ServiceDateField value={date} onChange={setDate} min={min} max={max} />
         <TimeField label="Mass Time" required value={time} onValueChange={(time) => setTime(time)} />
         <label className="field-full">Mass Form<select required value={templateKey} onChange={(event) => setTemplateKey(event.target.value)}><option value="" disabled>Choose a Mass form</option>{templates.filter((template) => template.key).map((template) => <option key={template.id} value={template.key!}>{template.name}</option>)}</select></label>
-        <label className="field-full">Mass Name<input placeholder={inputPlaceholders.massName} required maxLength={inputLimits.massName} value={name} onChange={(event) => { setName(event.target.value); event.target.setCustomValidity(event.target.value.trim() ? "" : "Enter a Mass name."); }} /></label>
+        <TextField label="Mass Name" fieldClassName="field-full" placeholder={inputPlaceholders.massName} required maxLength={inputLimits.massName} value={name} onChange={(event) => { setName(event.target.value); event.target.setCustomValidity(event.target.value.trim() ? "" : "Enter a Mass name."); }} />
         <MassAppearanceFields colour={colour} cottaStyle={cottaStyle} onColourChange={setColour} onCottaChange={setCottaStyle} />
       </fieldset>
       {error && <p className="form-error" role="alert">{error}</p>}

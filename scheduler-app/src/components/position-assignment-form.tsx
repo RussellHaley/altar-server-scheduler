@@ -1,6 +1,6 @@
 "use client";
 
-import { ButtonSpinner } from "@/components/button-spinner";
+import { PendingButtonContent } from "./pending-button-content";
 
 import { useSaveFeedback } from "./save-feedback";
 
@@ -8,6 +8,7 @@ import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { assignProfile, clearAssignment } from "@/app/actions";
 import { LoadingLink } from "./loading-link";
 import { NavigationIcon } from "./navigation-icon";
+import { submitControlledForm } from "./controlled-form";
 
 type ServerChoice = { id: string; name: string; unavailable?: boolean; assignedPosition?: { slotId: string; name: string } };
 export function PositionAssignmentForm({ slotId, positionName, assignedProfileId, assignedProfileName, servers, qualificationsHref, assignedUnavailable = false, clergy = false }: {
@@ -24,8 +25,8 @@ export function PositionAssignmentForm({ slotId, positionName, assignedProfileId
   const [selected, setSelected] = useState(assignedProfileId ?? "");
   const available = servers.some((server) => !server.assignedPosition && !server.unavailable);
   const busy = servers.filter((server) => server.assignedPosition);
-  const choicesVersion = [assignedProfileId ?? "", ...servers.map((server) => `${server.id}:${server.assignedPosition?.slotId ?? ""}`)].join("|");
-  useEffect(() => { setSelected(assignedProfileId ?? ""); }, [choicesVersion, assignedProfileId]);
+  // Refreshing other positions changes availability, but must not discard this row's unsaved choice.
+  useEffect(() => { setSelected(assignedProfileId ?? ""); }, [assignedProfileId]);
   const currentEligible = servers.some((server) => server.id === assignedProfileId);
   const selectedServer = servers.find((server) => server.id === selected);
   const changed = selected !== (assignedProfileId ?? "");
@@ -34,7 +35,7 @@ export function PositionAssignmentForm({ slotId, positionName, assignedProfileId
   const feedback = useSaveFeedback<HTMLDivElement>(notice);
   return <div ref={feedback} className="position-assignment-control">
     <div ref={field} className="assignment-field">
-      {available ? <form id={`${id}-form`} action={action} className="assignment-select-form">
+      {available ? <form id={`${id}-form`} method="post" onSubmit={(event) => submitControlledForm(event, action, saving)} className="assignment-select-form">
         <input type="hidden" name="slotId" value={slotId} />
         <label><span className="visually-hidden">{clergy ? "Person" : "Server"} for {positionName}</span><select name="profileId" aria-label={`Choose ${clergy ? "person" : "server"} for ${positionName}`} aria-describedby={`${id}-message`} value={selected} onChange={(event) => { setSelected(event.target.value); setNotice({ success: false, message: "" }); }} disabled={saving} required>
           <option value="">Choose {clergy ? "a qualified person" : "a server"}</option>
@@ -51,10 +52,10 @@ export function PositionAssignmentForm({ slotId, positionName, assignedProfileId
       {assignedProfileId && !currentEligible && available && <p className="field-help">The current assignee is no longer eligible. Choose a replacement.</p>}
     </div>
     <div className="assignment-actions">
-      {available && <button type="submit" form={`${id}-form`} disabled={!canSave} aria-busy={pending} data-tooltip={saveHelp}>{pending ? <><ButtonSpinner />Saving…</> : assignedProfileId ? "Save" : "Assign"}</button>}
+      {available && <button type="submit" form={`${id}-form`} disabled={!canSave} aria-busy={pending} data-tooltip={saveHelp}><PendingButtonContent pending={pending} pendingLabel="Saving…">{assignedProfileId ? "Save" : "Assign"}</PendingButtonContent></button>}
       {assignedProfileId && <>
-        <LoadingLink href={`/admin/servers/${assignedProfileId}`} className="assignment-profile-link" help={`Open ${assignedProfileName ?? "the assigned person"}’s server profile`}><NavigationIcon name="user" /><span className="visually-hidden">View Profile</span></LoadingLink>
-        <form action={clearAction} className="unassign-position-form"><input type="hidden" name="slotId" value={slotId} /><button type="submit" className="quiet-button" disabled={saving} aria-busy={clearing} data-tooltip={`Remove the assignment for ${positionName}; keep the server profile`}>{clearing ? <><ButtonSpinner />Removing…</> : "Unassign"}</button></form>
+        <LoadingLink href={`/admin/servers/${assignedProfileId}`} className="assignment-profile-link" keepContentWhilePending pendingLabel="Opening Profile…" help={`Open ${assignedProfileName ?? "the assigned person"}’s server profile`}><NavigationIcon name="user" /><span className="visually-hidden">View Profile</span></LoadingLink>
+        <form method="post" onSubmit={(event) => submitControlledForm(event, clearAction, saving)} className="unassign-position-form"><input type="hidden" name="slotId" value={slotId} /><button type="submit" className="quiet-button" disabled={saving} aria-busy={clearing} data-tooltip={`Remove the assignment for ${positionName}; keep the server profile`}><PendingButtonContent pending={clearing} pendingLabel="Removing…">Unassign</PendingButtonContent></button></form>
       </>}
     </div>
     <p id={`${id}-message`} className={notice.success ? "assignment-saved" : "form-error"} role={notice.success ? "status" : "alert"}>{notice.message}</p>

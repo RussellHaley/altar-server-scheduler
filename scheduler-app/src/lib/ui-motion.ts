@@ -1,6 +1,6 @@
 "use client";
 
-type MotionOptions = { id: string; durationToken?: "--motion-standard" | "--motion-fast" | "--motion-feedback" | "--motion-tooltip" | "--motion-ripple"; easing?: string };
+type MotionOptions = { id: string; durationToken?: "--motion-standard" | "--motion-fast" | "--motion-feedback" | "--motion-tooltip" | "--motion-ripple" | "--motion-checkbox"; easing?: string };
 
 // CSS owns timing; imperative effects share cancellation and live reduced-motion handling.
 export function animateUi(element: Element | null, frames: Keyframe[], { id, durationToken = "--motion-standard", easing }: MotionOptions) {

@@ -1,5 +1,7 @@
 "use client";
 
+import { TextField } from "./text-field";
+import { FormFeedback } from "./form-feedback";
 import { ButtonSpinner } from "@/components/button-spinner";
 
 import { inputPlaceholders } from "@/lib/input-placeholders";
@@ -13,9 +15,9 @@ export function AcceptInvitationForm({ token }: { token: string }) {
   const [phoneSecondary, setPhoneSecondary] = useState("");
   return <form action={action} className="form">
     <input type="hidden" name="token" value={token} />
-    <label>Primary Phone<input name="phonePrimary" placeholder={inputPlaceholders.phone} type="tel" autoComplete="tel" value={phonePrimary} onChange={(event) => setPhonePrimary(event.target.value)} /></label>
-    <label>Secondary Phone<input name="phoneSecondary" placeholder={inputPlaceholders.phone} type="tel" value={phoneSecondary} onChange={(event) => setPhoneSecondary(event.target.value)} /></label>
-    {state.message && <p className="form-error" role="alert">{state.message}</p>}
+    <TextField label="Primary Phone" hint="Include the area code." name="phonePrimary" placeholder={inputPlaceholders.phone} type="tel" autoComplete="tel" value={phonePrimary} onChange={(event) => setPhonePrimary(event.target.value)} />
+    <TextField label="Secondary Phone" hint="Include the area code." name="phoneSecondary" placeholder={inputPlaceholders.phone} type="tel" value={phoneSecondary} onChange={(event) => setPhoneSecondary(event.target.value)} />
+    <FormFeedback result={state} />
     <button type="submit" disabled={pending} aria-busy={pending}>{pending ? <><ButtonSpinner />Connecting…</> : "Accept Invitation"}</button>
   </form>;
 }

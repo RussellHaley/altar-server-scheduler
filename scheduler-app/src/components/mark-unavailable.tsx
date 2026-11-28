@@ -1,5 +1,8 @@
 "use client";
 
+import { FormFeedback } from "./form-feedback";
+import { TextField } from "./text-field";
+
 import { ButtonSpinner } from "@/components/button-spinner";
 
 import { inputPlaceholders } from "@/lib/input-placeholders";
@@ -40,10 +43,10 @@ function UnavailableForm({ profiles, initialDate, assigned, onSaved, onPendingCh
       }} />
       <ServiceDateField label="End Date" name="endsAt" value={end} min={start} weekday="short" describedBy={`${id}-dates-help`} rangeError="Choose an end date on or after the start date." onChange={setEnd} />
       <p id={`${id}-dates-help`} className="field-help field-full">Use the same date for one day. Applies to all Masses on these dates.</p>
-      <label className="field-full">Note (Optional)<textarea name="reason" value={note} onChange={(event) => setNote(event.target.value)} maxLength={inputLimits.availabilityNote} rows={2} placeholder={inputPlaceholders.availabilityNote} /></label>
+      <TextField multiline label="Note (Optional)" fieldClassName="field-full" name="reason" value={note} onChange={(event) => setNote(event.target.value)} maxLength={inputLimits.availabilityNote} rows={2} placeholder={inputPlaceholders.availabilityNote} />
     </fieldset>
     {assigned && <p className="unavailable-assignment-note">Your Mass assignment will stay in place. Contact the scheduler for a replacement.</p>}
-    {state.message && !state.success && <p ref={error} tabIndex={-1} className="form-error" role="alert">{state.message}</p>}
+    <FormFeedback result={state} errorOnly messageRef={error} tabIndex={-1} />
     <div className="dialog-actions"><button type="button" className="quiet-button" disabled={pending} onClick={onCancel}>Cancel</button><button type="submit" disabled={pending} aria-busy={pending}>{pending ? <><ButtonSpinner />Saving…</> : "Save Unavailable Dates"}</button></div>
   </form>;
 }

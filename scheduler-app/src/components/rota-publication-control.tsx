@@ -26,7 +26,7 @@ export function RotaPublicationControl({ rotaId, rotaName, massCount, unfilled, 
   return <>
     <button ref={trigger} type="button" className="rota-publication-control" role="switch" aria-checked={published} aria-labelledby={`${id}-label`} aria-describedby={`${id}-state ${id}-status`} aria-haspopup="dialog" aria-controls={`${id}-dialog`} disabled={busy} data-rota-state={state} data-rota-publication="true" data-tooltip={tooltip} onClick={() => { setNotice(""); setOperation(published ? "unpublish" : "publish"); dialog.current?.showModal(); }}>
       <span id={`${id}-label`} className="visually-hidden">Parish visibility for {rotaName}</span>
-      <span className="rota-publication-label"><span className="rota-publication-text"><span id={`${id}-state`}>{published ? publicationLabels.published : publicationLabels.unpublished}</span><span className="rota-publication-text-reserve" aria-hidden="true">{publicationLabels.unpublished}</span></span><span className="rota-publication-switch" aria-hidden="true"><span /></span></span>
+      <span className="rota-publication-label"><span className="rota-publication-text"><span id={`${id}-state`}>{published ? publicationLabels.published : publicationLabels.unpublished}</span><span className="rota-publication-text-reserve" aria-hidden="true">{publicationLabels.unpublished}</span></span><span className="rota-publication-switch" aria-hidden="true"><span className="switch-thumb" /></span></span>
       <span id={`${id}-status`} className="visually-hidden">{visibility}</span>
     </button>
     <span className="visually-hidden" role="status" aria-live="polite">{notice}</span>

@@ -1,5 +1,7 @@
 "use client";
 
+import { TextField } from "./text-field";
+import { FormFeedback } from "./form-feedback";
 import { ButtonSpinner } from "@/components/button-spinner";
 
 import { ServiceDateField } from "./service-date-field";
@@ -31,11 +33,11 @@ function CustomRotaForm({ today, onBusy, onClose }: { today: string; onBusy: (bu
   useEffect(() => { onBusy(pending); return () => onBusy(false); }, [pending, onBusy]);
   return <form action={action} className="form">
     <fieldset className="form-fields-two" disabled={pending}>
-      <label className="field-full">Rota Name<input autoFocus name="name" placeholder={inputPlaceholders.rotaName} maxLength={inputLimits.rotaName} required value={name} onChange={(event) => setName(event.target.value)} /></label>
+      <TextField label="Rota Name" fieldClassName="field-full" autoFocus name="name" placeholder={inputPlaceholders.rotaName} maxLength={inputLimits.rotaName} required value={name} onChange={(event) => setName(event.target.value)} />
       <ServiceDateField label="Start Date" name="startDate" value={start} weekday="short" onChange={(date) => { if (end === start || date > end) setEnd(date); setStart(date); }} />
       <ServiceDateField label="End Date" name="endDate" value={end} min={start} weekday="short" rangeError="Choose an end date on or after the start date." onChange={setEnd} />
     </fieldset>
-    {state.message && <p className="form-error" role="alert">{state.message}</p>}
+    <FormFeedback result={state} />
     <div className="dialog-actions"><button type="button" className="quiet-button" disabled={pending} onClick={onClose}>Cancel</button><button type="submit" disabled={pending} aria-busy={pending}>{pending ? <><ButtonSpinner />Creating…</> : "Create Draft Rota"}</button></div>
   </form>;
 }

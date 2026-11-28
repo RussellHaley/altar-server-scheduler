@@ -22,7 +22,7 @@ async function main() {
   await db.rota.update({ where: { id: archived.id }, data: { state: "ARCHIVED" } });
   await assign("matrix-rota", "2026-11-19T18:30:00Z", true);
   await assign("matrix-rota", "2026-11-20T18:30:00Z", false, true);
-  await assign(draft.id, "2026-11-20T19:30:00Z");
+  await assign(draft.id, "2026-11-17T16:30:00Z");
   await assign("matrix-rota", "2026-11-30T18:30:00Z");
   const dates = await lastServedDates(db, new Date("2026-11-20T20:00:00Z"));
   assert.equal(dates.get("matrix-alex")?.toISOString(), "2026-11-19T17:30:00.000Z");
@@ -37,6 +37,29 @@ async function main() {
     const available = await lastServedDates(db, new Date("2026-11-20T20:00:00Z"));
     assert.equal(available.get("matrix-jamie")?.toISOString(), "2026-11-19T06:30:00.000Z", "Available overrides do not remove serving history");
   } finally { await db.availabilityOverride.delete({ where: { id: dateBlock.id } }); }
-  console.log("PASS latest served history, parish-local date, archived history, no history, future/draft/cancelled/unavailable exclusions");
+
+  const unpublishedProfile = await db.serverProfile.create({ data: { firstName: "Unpublished", lastName: "History", kind: "ADULT", dateOfBirth: new Date("1990-01-01") } });
+  const now = new Date("2026-11-20T20:00:00Z");
+  for (const [state, startsAt] of [
+    ["DRAFT", "2026-11-19T18:30:00Z"],
+    ["GENERATED", "2026-11-20T17:30:00Z"],
+    ["UNDER_REVIEW", "2026-11-20T19:30:00Z"],
+  ] as const) {
+    const rota = await db.rota.create({ data: { name: `${state} history fixture`, startDate: new Date("2026-11-01"), endDate: new Date("2026-11-30"), state: "DRAFT" } });
+    const service = await db.$transaction((tx) => createServiceWithSlots(tx, { rotaId: rota.id, name: "Unpublished history Mass", startsAt: new Date(startsAt), templateId: template.id }));
+    const slot = await db.positionSlot.findFirstOrThrow({ where: { serviceId: service.id } });
+    await db.positionSlot.update({ where: { id: slot.id }, data: { state: "ASSIGNED" } });
+    await db.assignment.create({ data: { slotId: slot.id, profileId: unpublishedProfile.id, assignedById: "qualification-actor" } });
+    await db.rota.update({ where: { id: rota.id }, data: { state } });
+    assert.equal((await lastServedDates(db, now)).get(unpublishedProfile.id)?.toISOString(), new Date(startsAt).toISOString(), `${state} visibility must not hide past assignments`);
+    await db.rota.update({ where: { id: rota.id }, data: { state: "PUBLISHED", publishedAt: now } });
+    await db.rota.update({ where: { id: rota.id }, data: { state: "UNDER_REVIEW", publishedAt: null } });
+    assert.equal((await lastServedDates(db, now)).get(unpublishedProfile.id)?.toISOString(), new Date(startsAt).toISOString(), "Unpublishing must preserve Last served");
+    await db.rota.update({ where: { id: rota.id }, data: { state: "CANCELLED" } });
+    assert.equal((await lastServedDates(db, now)).has(unpublishedProfile.id), false, "Cancelled rotas must not count");
+    await db.rota.update({ where: { id: rota.id }, data: { state: "REPLACED" } });
+    assert.equal((await lastServedDates(db, now)).has(unpublishedProfile.id), false, "Replaced rotas must not count");
+  }
+  console.log("PASS latest served history, parish-local date, unpublished/archived history, unpublishing preservation, no history, future/cancelled/replaced/unavailable exclusions");
 }
 main().finally(() => db.$disconnect()).catch((error) => { console.error(error); process.exitCode = 1; });

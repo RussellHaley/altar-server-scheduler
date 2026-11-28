@@ -1,5 +1,7 @@
 "use client";
 
+import { TextField } from "./text-field";
+import { FormFeedback } from "./form-feedback";
 import { inputPlaceholders } from "@/lib/input-placeholders";
 
 import { useSaveFeedback } from "./save-feedback";
@@ -52,10 +54,10 @@ export function MonthServiceEditor({ rotaId, initial, templates, min, max, publi
       <div className="month-service-date-field"><ServiceDateField value={row.date} min={min} max={max} compact weekday={shortDates ? "short" : "long"} onChange={(date) => update(row.id, { date })} /><MassLiturgicalDetails colour={row.liturgicalColor} cottaStyle={row.cottaStyle} compact /></div>
       <TimeField label="Mass time" form={formId} required value={row.time} onValueChange={(time) => update(row.id, { time })} />
       <label>Mass form<select required value={row.templateId} disabled={row.hasAssignments} onChange={(event) => update(row.id, { templateId: event.target.value })}>{templates.filter((template) => !row.templateChoices || (template.key && row.templateChoices.includes(template.key))).map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}</select>{row.hasAssignments && <span className="field-help">Form locked while servers are assigned.</span>}</label>
-      <div className="month-service-name-field"><label className="month-service-name-field">Mass name<input placeholder={inputPlaceholders.massName} required maxLength={inputLimits.massName} value={row.name} onChange={(event) => update(row.id, { name: event.target.value })} /></label></div>
+      <div className="month-service-name-field"><TextField label="Mass name" fieldClassName="month-service-name-field" placeholder={inputPlaceholders.massName} required maxLength={inputLimits.massName} value={row.name} onChange={(event) => update(row.id, { name: event.target.value })} /></div>
       <MassRowActions><LoadingLink href={`/admin/services/${row.id}`} className="quiet-button quiet-button-navy service-positions-link" aria-label={`Serving positions for ${row.name}, ${readableDate(row.date)}`} pendingLabel="Opening Mass…" help="Manage the serving positions for this Mass."><NavigationIcon name="people" /><span>Serving Positions</span></LoadingLink></MassRowActions>
     </article>} />
-    {state.message && <p role={state.success ? "status" : "alert"} className={state.success ? "availability-saved" : "form-error"}>{state.message}</p>}
+    <FormFeedback result={state} />
     </form>
     <div className="month-save-bar">{deleteAction}<div className="month-save-status"><p>{changes.length ? `${changes.length} changed Mass${changes.length === 1 ? "" : "es"}` : "No unsaved changes"}</p>{published && <p className="month-publication-notice"><strong>This rota is published.</strong> Saved changes will be visible immediately.</p>}</div><button form={formId} disabled={pending || !changes.length} type="submit">{pending ? "Saving…" : "Save changes"}</button></div>
   </div>;

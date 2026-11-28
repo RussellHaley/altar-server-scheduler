@@ -856,3 +856,48 @@ Completed the interrupted refinements and the full master-baseline review:
 - [x] Remove permanently hidden calendar navigation/header code and stale CSS, retain a visible heading in the empty signed-in calendar, consolidate switch geometry and remove the sidebar flex portability warning. Update operational documentation.
 
 Final validation: all nine migrations applied to a clean isolated database; 75 library tests, 11 database integration suites, strict TypeScript/unused-symbol and whitespace checks passed. Read-only browser checks passed delayed reload feedback, date/time state and validation, equal publication widths, sidebar motion and nine responsive active pages; isolated browser checks passed empty calendars and forged overlong account-name rejection. The final disposable production build passed without the prior CSS warning. No parish business records changed. Remaining non-blocking options and their pros/cons are documented in the review report.
+
+Completed approved medal replacement and input motion (28 November 2026):
+- [x] Move the supplied AVIF into canonical branding assets as `saint-stephen-medal.avif`; remove the previous WebP and update both header and loader imports. Preserve native proportions and responsive artwork alignment.
+- [x] Implement the five input effects in order: focus border/shadow, validation fade, saved-confirmation fade, contextual-hint reveal, and a restrained floating label within the existing above-field label row.
+- [x] Add the subsequently requested slide-away placeholder through shared TextField markup and motion tokens. Keep labels visible, native examples accessible, typed values unobstructed, and specialized pickers/search layouts intact. Suppress motion when requested and use native placeholders in forced-colors mode.
+- [x] Keep lighter placeholder grey distinct from entered text through one global token; reserve consistent feedback space and preserve persistent errors/success messages.
+
+Verification: strict TypeScript/unused-symbol checks and all 75 library tests passed. Browser checks at 1440/1100/900/700/393/320px verified AVIF rendering, no horizontal overflow, stationary inputs, focus/label/hint/placeholder transitions, retained native labels/descriptions, and reduced-motion behavior. Real saves and server-side validation in the isolated `input_motion_test` database verified persistent messages, saved values, animation IDs and stable save-button placement. Add Server retained its specialized birth-date controls and dialog layout without horizontal overflow at phone widths. Shared parish records were not modified.
+
+Final verification: the disposable production build passed after the placeholder and feedback refinements. The temporary app and isolated database were removed; the parish app was left running.
+
+Completed textarea/search animation parity and switch symbols (28 November 2026):
+- [x] Extend the shared TextField to native multiline text areas, including Notes and the copy-request fallback. Reuse focus, floating label and placeholder effects, preserving native editing, bounds, resizing and accessibility.
+- [x] Move all table-search fields onto the shared implementation with hidden accessible labels, fixed search icons, shared focus/placeholder effects, filtering and Escape clearing preserved.
+- [x] Add decorative +/− switch-thumb symbols following confirmed on/off state, with shared timing and reduced-motion handling; retain publication confirmation and saving guards.
+
+Verification: strict TypeScript/unused-symbol and whitespace checks passed. Read-only browser checks verified textarea multiline values, limits, resizing, first-line placeholder alignment, focus/label/placeholder effects, phone layout, reduced motion and forced colors. Search checks covered rotas, servers, accounts and invitations, confirming hidden labels, fixed control/icon geometry, filtering, Escape clearing and phone layouts. No business records were changed.
+Switch browser verification passed using DOM-only state simulation: horizontal stroke stays fixed, the vertical stroke animates between + and −, symbols remain hidden from assistive technology, and reduced motion removes the transition. Publication records were not toggled.
+
+Fixed placeholders after clearing focused search fields (28 November 2026): shared TextField now restores its decorative example after native input clearing and controlled value resets such as Escape. Fresh focus retains the slide-away effect. Input observation uses the bubble phase so placeholder state and controlled onChange updates stay batched; capture-phase state updates could restore the previous controlled value before the change handler ran.
+Verification: all four search controls passed read-only browser checks for initial focus animation, Backspace clearing, native search-clear clicks, Escape resets, retained focus, and reduced motion. Strict TypeScript/unused-symbol and whitespace checks passed. No business records were changed.
+
+Completed shared checkbox drawing animation (28 November 2026):
+- [x] Introduce Checkbox with a native input and one continuous decorative SVG tick/border trace. Checking draws forward; unchecking erases in the same direction. Use shared animateUi cancellation and one CSS duration token; retain settled initial states and live reduced-motion handling.
+- [x] Migrate every checkbox: qualifications, calendar day visibility, one-off Mass exceptions and replacement agreement. Preserve handlers, native labels/validation/submission, disabled/busy states and save feedback. Maintain 44px targets, visible keyboard focus and a native forced-colors fallback.
+
+Verification: strict TypeScript and whitespace checks passed. Isolated `checkbox_motion_test` browser fixtures verified real qualification grants/revokes and reload persistence, Space keyboard toggling, failure rollback, no initial trace, 650ms drawing, reduced motion, forced colors and native touch-target geometry. The uncontrolled phone calendar checkbox passed drawing and same-direction erasing checks. No shared parish records were changed.
+Final verification: the disposable production build passed. The temporary checkbox test app and database were removed; the parish app and records were left intact.
+
+Checkbox color refinement: use shared neutral-grey unchecked borders (#949494, retaining 3:1 contrast against the white checkbox surface) and keep the drawing/checkmark navy during hover. Remove the burgundy hover override so hovering cannot recolor an active trace. Preserve the distinct keyboard-focus indicator.
+
+Serving-history investigation and fix (28 November 2026): Last served incorrectly restricted administrator history to published/archived rotas. Include assigned past Masses in draft/generated/under-review rotas too; continue excluding cancelled/replaced rotas, cancelled slots, future Masses, Mass-only unavailability and parish-local whole-day blocks. Update the tooltip and regression cases, including preservation across unpublishing.
+
+Read-only parish inspection found one past assignment on 20 November in an under-review custom rota, plus a whole-day unavailability entry for that date. Three separate profiles share the same name; history remains profile-specific. The availability conflict still makes the current real history empty under the existing exclusion rule. No parish records were changed, and the user was asked whether whole-day unavailability should continue excluding assigned Masses.
+
+Verification: strict TypeScript and isolated serving-history regressions passed, covering unpublished/archived history, unpublishing, local dates, cancellations/replacements, future dates and unavailability. Qualification fixture checks also passed.
+Isolated browser verification passed: an under-review fixture displays Nov 20, 2026 and empty histories sort last in both directions.
+The temporary history app and isolated database were removed after verification.
+
+Assignment dropdown preservation (28 November 2026): remove the choices-version effect that reset every row when any position changed. Synchronize a draft only when that position's own saved assignee changes, and use submitControlledForm for Assign/Save/Unassign to avoid managed native resets. Refreshed candidate availability still disables conflicting choices and saves. No parish assignments were modified during verification.
+Verification: strict TypeScript/unused-symbol and whitespace checks passed. An isolated Low Mass browser fixture passed selecting both acolytes before saving, preserving drafts across other-row Assign/Save/Unassign, own-row synchronization, retaining but disabling a conflicting choice, keyboard submit and reload persistence.
+
+Stable Unassign pending layout (28 November 2026): reserve pending label/spinner width using shared PendingButtonContent for assignment buttons and Reload Page. Prevent wrapping within assignment actions and let their grid track accommodate intrinsic width. Keep profile icons while navigation is pending. Phone sizing retains 44px targets and keeps all three controls inside the panel.
+
+Verification: strict TypeScript/unused-symbol and whitespace checks passed. Browser measurements at 1440/1100/1001/900/600/393/320px confirmed Save/Profile/Unassign share one row and retain identical positions and sizes during Removing, with no panel or page overflow. The Unassign POST was intercepted and never reached the server; no parish assignment was changed.
