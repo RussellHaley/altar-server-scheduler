@@ -16,8 +16,9 @@
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.1",
     "@prisma/client": "^6.14.0",
-    "next-auth": "^5.0.0-beta.29",
+    "libphonenumber-js": "^1.13.17",
     "next": "^15.5.0",
+    "next-auth": "^5.0.0-beta.29",
     "prisma": "^6.14.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",

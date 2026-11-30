@@ -1,5 +1,7 @@
 "use client";
 
+import { TextField } from "./text-field";
+
 import { PendingButtonContent } from "./pending-button-content";
 
 import { useSaveFeedback } from "./save-feedback";
@@ -37,11 +39,11 @@ export function PositionAssignmentForm({ slotId, positionName, assignedProfileId
     <div ref={field} className="assignment-field">
       {available ? <form id={`${id}-form`} method="post" onSubmit={(event) => submitControlledForm(event, action, saving)} className="assignment-select-form">
         <input type="hidden" name="slotId" value={slotId} />
-        <label><span className="visually-hidden">{clergy ? "Person" : "Server"} for {positionName}</span><select name="profileId" aria-label={`Choose ${clergy ? "person" : "server"} for ${positionName}`} aria-describedby={`${id}-message`} value={selected} onChange={(event) => { setSelected(event.target.value); setNotice({ success: false, message: "" }); }} disabled={saving} required>
+        <TextField select label={<><span className="visually-hidden">{clergy ? "Person" : "Server"} for {positionName}</span></>} hideLabel name="profileId" aria-label={`Choose ${clergy ? "person" : "server"} for ${positionName}`} aria-describedby={`${id}-message`} value={selected} onChange={(event) => { setSelected(event.target.value); setNotice({ success: false, message: "" }); }} disabled={saving} required>
           <option value="">Choose {clergy ? "a qualified person" : "a server"}</option>
           {assignedProfileId && !currentEligible && <option value={assignedProfileId} disabled>{assignedProfileName} — no longer eligible</option>}
           {servers.map((server) => <option key={server.id} value={server.id} disabled={Boolean(server.assignedPosition) || server.unavailable}>{server.name}{server.assignedPosition ? ` — already ${server.assignedPosition.name}` : ""}{server.unavailable ? " — unavailable" : ""}</option>)}
-        </select></label>
+        </TextField>
       </form> : <div className="assignment-empty">
         {assignedProfileId && <a href={`/admin/servers/${assignedProfileId}`}>{assignedProfileName}</a>}
         <p>{servers.length ? `Qualified ${clergy ? "clergy" : "servers"} are unavailable or already assigned.` : clergy ? "No qualified clergy available." : "No qualified servers available."}</p>

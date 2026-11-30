@@ -1,5 +1,7 @@
 "use client";
 
+import { TextField } from "./text-field";
+
 import { ButtonSpinner } from "@/components/button-spinner";
 
 import { useActionState, useCallback, useEffect, useId, useRef, useState } from "react";
@@ -42,7 +44,7 @@ function DeleteRotaForm({ id, rotaId, updatedAt, massCount, assignmentCount, onB
   useEffect(() => { if (state.message) { setConfirmation(""); input.current?.focus(); } }, [state]);
   return <form action={action} className="form">
     <input type="hidden" name="rotaId" value={rotaId} /><input type="hidden" name="updatedAt" value={updatedAt} /><input type="hidden" name="massCount" value={massCount} /><input type="hidden" name="assignmentCount" value={assignmentCount} />
-    <label htmlFor={`${id}-confirmation`}><span>Type <strong>delete</strong> to confirm</span><input ref={input} id={`${id}-confirmation`} name="confirmation" placeholder="delete" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} required pattern="delete" disabled={pending} /></label>
+    <TextField label={<span>Type <strong>delete</strong> to confirm</span>} ref={input} id={`${id}-confirmation`} name="confirmation" placeholder="delete" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} required pattern="delete" disabled={pending} />
     {state.message && <><p className="form-error" role="alert">{state.message}</p><button type="button" className="quiet-button" disabled={pending} onClick={() => { setConfirmation(""); router.refresh(); }}>Refresh Details</button></>}
     <div className="dialog-actions"><button autoFocus type="button" className="quiet-button" disabled={pending} onClick={onClose}>Cancel</button><button type="submit" disabled={pending || confirmation !== "delete"} aria-busy={pending}>{pending ? <><ButtonSpinner />Deleting…</> : "Delete"}</button></div>
   </form>;

@@ -2,13 +2,14 @@
 
 import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 
-type Props = { label: ReactNode; hideLabel?: boolean; hint?: string; fieldClassName?: string } & (
-  | ({ multiline?: false } & ComponentProps<"input">)
-  | ({ multiline: true } & ComponentProps<"textarea">)
+type Props = { label: ReactNode; hideLabel?: boolean; hint?: string; fieldClassName?: string; entryClassName?: string; adornment?: ReactNode; labelAction?: ReactNode; details?: ReactNode; placeholder?: string } & (
+  | ({ multiline?: false; select?: false } & ComponentProps<"input">)
+  | ({ multiline: true; select?: false } & ComponentProps<"textarea">)
+  | ({ select: true; multiline?: false } & ComponentProps<"select">)
 );
 
-// Ordinary text entry shares labels and contextual help; specialized pickers keep their own layout.
-export function TextField({ multiline = false, label, hideLabel = false, hint, fieldClassName = "", children, id: providedId, "aria-describedby": describedBy, placeholder = " ", ...props }: Props) {
+// Native controls and specialized pickers share one field frame, animation and accessible label.
+export function TextField({ multiline = false, select = false, label, hideLabel = false, hint, fieldClassName = "", entryClassName = "", adornment, labelAction, details, children, id: providedId, "aria-describedby": describedBy, placeholder = " ", ...props }: Props) {
   const generatedId = useId();
   const entry = useRef<HTMLDivElement>(null);
   const previousValue = useRef(props.value);
@@ -20,18 +21,21 @@ export function TextField({ multiline = false, label, hideLabel = false, hint, f
   }, [props.value]);
   const id = providedId ?? generatedId;
   const description = [describedBy, hint ? `${id}-hint` : undefined].filter(Boolean).join(" ") || undefined;
+  const fieldLabel = <label className={hideLabel ? "visually-hidden" : "text-field-label"} htmlFor={id}>{label}</label>;
   // Observe input in the bubble phase to batch placeholder state with controlled onChange updates.
   return <div className={`text-field ${fieldClassName}`.trim()}>
-    <label className={hideLabel ? "visually-hidden" : "text-field-label"} htmlFor={id}>{label}</label>
-    <div ref={entry} className={`text-field-entry${multiline ? " text-field-entry-multiline" : ""}`} data-placeholder-restored={placeholderRestored || undefined}
+    {labelAction ? <div className="field-label-with-help">{fieldLabel}{labelAction}</div> : fieldLabel}
+    <div ref={entry} className={`text-field-entry${multiline ? " text-field-entry-multiline" : ""} ${entryClassName}`.trim()} data-placeholder-restored={placeholderRestored || undefined}
       onFocusCapture={() => setPlaceholderRestored(false)} onBlurCapture={() => setPlaceholderRestored(false)}
       onInput={(event) => { const field = event.target; if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) setPlaceholderRestored(field.value === ""); }}>
-      {multiline
+      {select ? <select {...props as ComponentProps<"select">} id={id} aria-describedby={description}>{children}</select> : multiline
         ? <textarea {...props as ComponentProps<"textarea">} id={id} placeholder={placeholder} aria-describedby={description} />
         : <input {...props as ComponentProps<"input">} id={id} placeholder={placeholder} aria-describedby={description} />}
-      {placeholder.trim() && <span className="text-field-placeholder" aria-hidden="true">{placeholder}</span>}
+      {!select && placeholder.trim() && <span className="text-field-placeholder" aria-hidden="true">{placeholder}</span>}
+      {adornment}
     </div>
     {hint && <span id={`${id}-hint`} className="field-help text-field-hint">{hint}</span>}
-    {children}
+    {!select && children}
+    {details}
   </div>;
 }

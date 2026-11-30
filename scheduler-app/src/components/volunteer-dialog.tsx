@@ -1,5 +1,7 @@
 "use client";
 
+import { TextField } from "./text-field";
+
 import { ButtonSpinner } from "@/components/button-spinner";
 
 import { useActionState, useEffect, useId, useRef, useState } from "react";
@@ -20,7 +22,7 @@ export function VolunteerForm({ serviceId, options, onBusy, onRetry, onClose }: 
   return state.success ? <><p ref={result} tabIndex={-1} role="status" className="volunteer-confirmation">{state.message}</p><div className="dialog-actions"><button type="button" onClick={onClose}>Done</button></div></> : <form className="form" action={action}>
     <input type="hidden" name="serviceId" value={serviceId} />
     <p className="field-help">{options.message}</p>
-    <label>Serving Role<select name="slotId" required disabled={pending} value={slotId} onChange={(event) => setSlotId(event.target.value)}><option value="" disabled>Choose a role</option>{options.choices.map((choice) => <option key={choice.id} value={choice.id}>{choice.label}</option>)}</select></label>
+    <TextField select label={"Serving Role"} name="slotId" required disabled={pending} value={slotId} onChange={(event) => setSlotId(event.target.value)}><option value="" disabled>Choose a role</option>{options.choices.map((choice) => <option key={choice.id} value={choice.id}>{choice.label}</option>)}</TextField>
     {state.message && <div><p ref={result} tabIndex={-1} className="form-error" role="alert">{state.message}</p><button type="button" className="quiet-button" disabled={pending} onClick={onRetry}>Refresh Roles</button></div>}
     <div className="dialog-actions"><button type="button" className="quiet-button" disabled={pending} onClick={onClose}>Cancel</button><button type="submit" disabled={pending || !slotId} aria-busy={pending}>{pending ? <><ButtonSpinner />Saving…</> : "Confirm Volunteer"}</button></div>
   </form>;

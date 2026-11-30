@@ -36,7 +36,7 @@ function UnavailableForm({ profiles, initialDate, assigned, onSaved, onPendingCh
   return <form action={action} className="form unavailable-form">
     <input type="hidden" name="isAvailable" value="false" />
     <fieldset className="form-fields-two" disabled={pending}>
-      {profiles.length === 1 ? <input type="hidden" name="profileId" value={profileId} /> : <label className="field-full">Who Can’t Serve?<select name="profileId" required value={profileId} onChange={(event) => setProfileId(event.target.value)}>{profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}</select></label>}
+      {profiles.length === 1 ? <input type="hidden" name="profileId" value={profileId} /> : <TextField select label={"Who Can’t Serve?"} fieldClassName="field-full" name="profileId" required value={profileId} onChange={(event) => setProfileId(event.target.value)}>{profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}</TextField>}
       <ServiceDateField label="Start Date" name="startsAt" value={start} weekday="short" describedBy={`${id}-dates-help`} onChange={(next) => {
         if (end === start || next > end) setEnd(next);
         setStart(next);

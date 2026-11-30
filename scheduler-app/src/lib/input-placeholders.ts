@@ -4,7 +4,7 @@ export const inputPlaceholders = {
   lastName: "e.g. Morgan",
   fullName: "e.g. Alex Morgan",
   email: "name@example.com",
-  phone: "e.g. 250-555-0123",
+  phone: "e.g. (250) 555-0123",
   time: "e.g. 9:30 am",
   massName: "e.g. Sunday Mass",
   rotaName: "e.g. Advent rota",

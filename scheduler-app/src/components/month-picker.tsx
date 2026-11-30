@@ -1,5 +1,7 @@
 "use client";
 
+import { TextField } from "./text-field";
+
 import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { calendarMonths, calendarYearRange, isoDateFormat } from "@/lib/calendar-date";
 import { monthLabel } from "@/lib/calendar-month";
@@ -41,7 +43,7 @@ export function MonthPicker({ value, onChange, choices, minimumYear = calendarYe
       <div className="dialog-heading"><h2 id={`${id}-title`}>Choose Month</h2><DialogCloseButton label="Close Month Picker" onClick={() => dialog.current?.close()} /></div>
       <div className="month-picker-year">
         <button type="button" className="quiet-button quiet-button-navy month-picker-year-step date-calendar-prev" aria-label="Previous year" disabled={previousYear === undefined} onClick={() => { if (previousYear !== undefined) setYear(previousYear); }}><NavigationIcon name="chevron" /></button>
-        <label htmlFor={`${id}-year`}>Year<input id={`${id}-year`} type="text" inputMode="numeric" value={yearText} maxLength={isoDateFormat.yearDigits} placeholder="YYYY" autoComplete="off" aria-invalid={!validYear || undefined} aria-describedby={!validYear ? `${id}-error` : undefined} onChange={(event) => setYearText(event.target.value.replace(/\D/g, ""))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); focusMonth(); } }} /></label>
+        <TextField label="Year" id={`${id}-year`} type="text" inputMode="numeric" value={yearText} maxLength={isoDateFormat.yearDigits} placeholder="YYYY" autoComplete="off" aria-invalid={!validYear || undefined} aria-describedby={!validYear ? `${id}-error` : undefined} onChange={(event) => setYearText(event.target.value.replace(/\D/g, ""))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); focusMonth(); } }} />
         <button type="button" className="quiet-button quiet-button-navy month-picker-year-step date-calendar-next" aria-label="Next year" disabled={nextYear === undefined} onClick={() => { if (nextYear !== undefined) setYear(nextYear); }}><NavigationIcon name="chevron" /></button>
       </div>
       {!validYear && <p id={`${id}-error`} className="form-error" role="status">Enter a year from {firstYear} to {lastYear}.</p>}
