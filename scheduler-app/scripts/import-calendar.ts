@@ -1,9 +1,9 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { PrismaClient } from "@prisma/client";
+import { createPrismaClient } from "../prisma/client";
 import { importCalendar } from "../src/lib/calendar-import";
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 function usage(): never {
   console.error("Usage: npm run calendar:import -- PATH/TO/SCHEDULE.json [--dry-run]");
   process.exit(1);

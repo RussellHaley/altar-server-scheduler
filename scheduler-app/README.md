@@ -44,7 +44,8 @@ After the first build, start with `docker compose up -d` and stop with
 `package.json`, `package-lock.json`, or the Dockerfile. After changing the Prisma
 schema or adding migrations, run `docker compose restart app` to regenerate the
 client and apply migrations. Create new development migrations with
-`docker compose exec app npm run db:migrate`.
+`docker compose exec app npm run db:migrate`, then use
+`docker compose exec app npm run db:generate` to regenerate the client.
 
 To test the production image locally, omit the development override explicitly:
 
@@ -123,6 +124,23 @@ records without overwriting existing role names, template settings, position
 counts, rotas, accounts or assignments.
 
 The **Rotas & Masses** overview is a searchable, sortable table. Select a rota name to review it or its date range to open the calendar; publication and deletion controls stay aligned in their own columns. Individual Mass positions are managed inside a rota or from its calendar. **Add Mass** is the primary action; **Custom Rota** opens an empty-draft dialog, and **Import Calendar** opens a JSON file picker (up to 4 MB), validates the file and shows the monthly breakdown before saving one unpublished rota per month. It uses the same importer and replacement protections as the terminal command. Past and closed rotas remain available in expandable sections.
+
+## Release image and SBOM
+
+From the repository root, use Docker and Syft to build the Linux/amd64 runner
+and generate a CycloneDX 1.6 SBOM for that exact image ID:
+
+```bash
+bash deployment/scripts/build-release.sh sjhn-scheduler:release \
+  deployment/artifacts/sjhn-scheduler-release.cdx.json &&
+grype sbom:deployment/artifacts/sjhn-scheduler-release.cdx.json
+```
+
+Keep the SBOM with the release image. The production container calls Prisma
+directly on startup. For manual startup data or calendar imports in that
+container, run `./node_modules/.bin/tsx prisma/seed.ts` or
+`./node_modules/.bin/tsx scripts/import-calendar.ts` with the calendar file and
+any importer flags.
 
 ## Adding a month of Masses
 
