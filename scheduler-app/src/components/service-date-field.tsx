@@ -1,5 +1,7 @@
 "use client";
 
+import { TextField } from "./text-field";
+
 import { utcDateKey, mondayWeekdayIndex, isoDateFormat } from "@/lib/calendar-date";
 import { hoursPerHalfDay } from "@/lib/time-units";
 import { useEffect, useId, useRef, useState } from "react";
@@ -52,18 +54,15 @@ export function ServiceDateField({ value, onChange, name, min, max, label = "Dat
   const canPrevious = !min || previousMonth >= min.slice(0, isoDateFormat.monthLength);
   const canNext = !max || nextMonth <= max.slice(0, isoDateFormat.monthLength);
   const hasMonthNavigation = canPrevious || canNext;
-  return <div className={`service-date-field${compact ? " service-date-compact" : ""}`}>
-    <label htmlFor={id}>{label}</label>
+  return <TextField label={label} fieldClassName={`service-date-field${compact ? " service-date-compact" : ""}`} entryClassName="service-date-entry" adornment={<button type="button" className="date-calendar-button" aria-label={`Choose ${label.toLowerCase()} from calendar`} onClick={() => { if (parseServiceDate(value)) setMonth(value.slice(0, isoDateFormat.monthLength)); dialog.current?.showModal(); }}><NavigationIcon name="calendar" /></button>} ref={entry} id={id} autoComplete="off" autoCapitalize="off" spellCheck={false} value={shown} onChange={(event) => { const text = event.target.value, error = dateError(text); event.target.setCustomValidity(error); const parsed = error ? null : parseServiceDate(text); setDraft({ source: parsed ?? value, text }); if (parsed) onChange(parsed); }} onBlur={(event) => { if (!dateError(event.target.value)) { onChange(parseServiceDate(event.target.value)!); setDraft(null); } }} type="text" placeholder="15 Nov 2026" required aria-describedby={[weekday ? undefined : `${id}-readable`, describedBy].filter(Boolean).join(" ") || undefined} title={weekday === "short" ? weekdayServiceDate(value) : undefined} >
     {name && <input type="hidden" name={name} value={value} />}
-    <div className="service-date-entry"><input ref={entry} id={id} value={shown} onChange={(event) => { const text = event.target.value, error = dateError(text); event.target.setCustomValidity(error); const parsed = error ? null : parseServiceDate(text); setDraft({ source: parsed ?? value, text }); if (parsed) onChange(parsed); }} onBlur={(event) => { if (!dateError(event.target.value)) { onChange(parseServiceDate(event.target.value)!); setDraft(null); } }} type="text" placeholder="15 Nov 2026" required aria-describedby={[weekday ? undefined : `${id}-readable`, describedBy].filter(Boolean).join(" ") || undefined} title={weekday === "short" ? weekdayServiceDate(value) : undefined} />
-      <button type="button" className="date-calendar-button" aria-label={`Choose ${label.toLowerCase()} from calendar`} onClick={() => { if (parseServiceDate(value)) setMonth(value.slice(0, isoDateFormat.monthLength)); dialog.current?.showModal(); }}><NavigationIcon name="calendar" /></button></div>
     {!weekday && <span className="service-date-readable" id={`${id}-readable`}>{readableDate(value)}</span>}
     <dialog ref={dialog} className="app-dialog service-date-dialog" aria-labelledby={`${id}-calendar-title`}>
       <div className="dialog-heading"><h3>Choose Date</h3><DialogCloseButton label="Close Calendar" onClick={() => dialog.current?.close()} /></div>
       <div className={`date-calendar-heading${hasMonthNavigation ? "" : " date-calendar-heading-single"}`}>
-        {hasMonthNavigation && <button type="button" className="date-calendar-prev" aria-label="Previous month" disabled={!canPrevious} onClick={() => setMonth(previousMonth)}><NavigationIcon name="chevron" /></button>}
+        {hasMonthNavigation && <button type="button" className="quiet-button quiet-button-navy date-calendar-prev" aria-label="Previous month" disabled={!canPrevious} onClick={() => setMonth(previousMonth)}><NavigationIcon name="chevron" /></button>}
         <h3 id={`${id}-calendar-title`}>{monthLabel}</h3>
-        {hasMonthNavigation && <button type="button" className="date-calendar-next" aria-label="Next month" disabled={!canNext} onClick={() => setMonth(nextMonth)}><NavigationIcon name="chevron" /></button>}
+        {hasMonthNavigation && <button type="button" className="quiet-button quiet-button-navy date-calendar-next" aria-label="Next month" disabled={!canNext} onClick={() => setMonth(nextMonth)}><NavigationIcon name="chevron" /></button>}
       </div>
       {!hasMonthNavigation && min && max && <p className="date-calendar-range">Dates in this rota: {shortServiceDate(min)} – {shortServiceDate(max)}</p>}
       <div className="large-date-calendar">{["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => <span className="calendar-weekday" key={day}>{day}</span>)}{Array.from({ length: offset }, (_, index) => <span key={`blank-${index}`} aria-hidden="true" />)}{Array.from({ length: count }, (_, index) => {
@@ -72,5 +71,5 @@ export function ServiceDateField({ value, onChange, name, min, max, label = "Dat
         return <button key={date} type="button" aria-label={readableDate(date)} aria-pressed={value === date} disabled={Boolean((min && date < min) || (max && date > max))} onClick={() => { onChange(date); setDraft(null); const input = document.getElementById(id) as HTMLInputElement | null; input?.setCustomValidity(""); dialog.current?.close(); }}>{day}</button>;
       })}</div>
     </dialog>
-  </div>;
+  </TextField>;
 }

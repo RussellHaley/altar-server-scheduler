@@ -1,5 +1,7 @@
 "use client";
 
+import { PhoneField } from "./phone-field";
+
 import { TextField } from "./text-field";
 import { FormFeedback } from "./form-feedback";
 import { ButtonSpinner } from "@/components/button-spinner";
@@ -23,9 +25,9 @@ export function AccountDetailsForm({ account }: { account: { id: string; name: s
     <input type="hidden" name="accountId" value={account.id} />
     <fieldset disabled={pending} className="account-fields">
       <TextField label="Full Name" fieldClassName="account-field-wide" name="displayName" placeholder={inputPlaceholders.fullName} autoComplete="name" maxLength={inputLimits.accountName} value={fields.name} onChange={(event) => update("name", event.target.value)} required />
-      <TextField label="Primary Phone" hint="Include the area code." name="phonePrimary" placeholder={inputPlaceholders.phone} type="tel" autoComplete="tel" value={fields.phonePrimary} onChange={(event) => update("phonePrimary", event.target.value)} maxLength={inputLimits.phone} />
-      <TextField label="Secondary Phone" hint="Include the area code." name="phoneSecondary" placeholder={inputPlaceholders.phone} type="tel" value={fields.phoneSecondary} onChange={(event) => update("phoneSecondary", event.target.value)} maxLength={inputLimits.phone} />
-      <label className="account-field-wide">Account Access<select name="administratorValue" value={fields.isAdministrator ? "true" : "false"} onChange={(event) => setFields((current) => ({ ...current, isAdministrator: event.target.value === "true" }))} aria-describedby="account-access-help"><option value="false">Parish User</option><option value="true">Administrator</option></select><span id="account-access-help" className="field-help">Administrators can manage parish accounts, servers and rotas.</span></label>
+      <PhoneField label="Primary Phone" name="phonePrimary" autoComplete="tel" value={fields.phonePrimary} onValueChange={(value) => update("phonePrimary", value)} maxLength={inputLimits.phone} />
+      <PhoneField label="Secondary Phone" name="phoneSecondary" value={fields.phoneSecondary} onValueChange={(value) => update("phoneSecondary", value)} maxLength={inputLimits.phone} />
+      <TextField select label={"Account Access"} fieldClassName="account-field-wide" details={<><span id="account-access-help" className="field-help">Administrators can manage parish accounts, servers and rotas.</span></>} name="administratorValue" value={fields.isAdministrator ? "true" : "false"} onChange={(event) => setFields((current) => ({ ...current, isAdministrator: event.target.value === "true" }))} aria-describedby="account-access-help"><option value="false">Parish User</option><option value="true">Administrator</option></TextField>
     </fieldset>
     <FormFeedback result={state} />
     <div className="account-form-actions"><button type="submit" disabled={pending} aria-busy={pending}>{pending ? <><ButtonSpinner />Saving…</> : "Save Changes"}</button></div>
@@ -38,7 +40,7 @@ export function AccountProfileLinkForm({ accountId, profiles, linkedProfileId }:
   const feedback = useSaveFeedback<HTMLFormElement>(state);
   return <form ref={feedback} method="post" onSubmit={(event) => submitControlledForm(event, action, pending)} className="account-profile-link-form" aria-busy={pending}>
     <input type="hidden" name="accountId" value={linkedProfileId ? "" : accountId} />
-    {linkedProfileId ? <input type="hidden" name="profileId" value={linkedProfileId} /> : <label>Existing Server Profile<select name="profileId" required value={selected} onChange={(event) => setSelected(event.target.value)} disabled={pending}><option value="">Choose A Profile</option>{profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}</select></label>}
+    {linkedProfileId ? <input type="hidden" name="profileId" value={linkedProfileId} /> : <TextField select label={"Existing Server Profile"} name="profileId" required value={selected} onChange={(event) => setSelected(event.target.value)} disabled={pending}><option value="">Choose A Profile</option>{profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}</TextField>}
     <FormFeedback result={state} />
     <div className="account-form-actions"><button type="submit" className="quiet-button" disabled={pending || (!linkedProfileId && !selected)} aria-busy={pending}>{pending ? <><ButtonSpinner />Saving…</> : linkedProfileId ? "Unlink Profile" : "Link Profile"}</button></div>
   </form>;

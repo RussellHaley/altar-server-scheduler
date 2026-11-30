@@ -93,6 +93,8 @@ button, input, select { font: inherit; padding: .55rem var(--control-inline-padd
 .guild-subtitle { font-size: clamp(15px, 1.9vw, 27px); letter-spacing: .24em; font-weight: 500; line-height: 1.2; }
 .parish-identity { display: flex; align-items: stretch; height: var(--guild-content-height); gap: 20px; border-left: 1px solid var(--brand-gold); padding-left: 28px; }
 .parish-arms { display: block; width: 112px; height: var(--guild-content-height); object-fit: contain; flex-shrink: 0; }
+.parish-arms-link { display: block; flex-shrink: 0; line-height: 0; }
+.parish-arms-link:focus-visible { outline: 2px solid var(--brand-gold-highlight); outline-offset: 4px; }
 .parish-copy { height: var(--guild-content-height); display: flex; flex-direction: column; justify-content: space-between; }
 .parish-name { font-size: 20px; line-height: 1.15; font-weight: 600; letter-spacing: .04em; margin: 0; }
 .ordinariate-name { font-size: 16px; line-height: 1.3; margin: 0; }
@@ -124,6 +126,8 @@ input[type="date"], input[type="time"], input[type="email"], input[type="text"],
 .card { background: var(--brand-white); border-color: var(--brand-border); }
 .quiet-button { --secondary-ink: var(--brand-burgundy); --secondary-pressed-ink: var(--brand-burgundy-dark); color: var(--secondary-ink); border-color: var(--secondary-ink); background: var(--brand-white); }
 .quiet-button-navy { --secondary-ink: var(--brand-navy); --secondary-pressed-ink: var(--brand-navy-highlight); }
+/* Disabled secondary controls stay visibly distinct without relying on a slight opacity change. */
+.quiet-button:disabled { color: color-mix(in srgb, var(--secondary-ink) 40%, var(--brand-white)); background: var(--brand-cream); border-color: var(--brand-border); opacity: 1; cursor: not-allowed; filter: none; box-shadow: none; }
 
 /* Personal serving home, with schedule information before account maintenance. */
 .serving-home { max-width: 1120px; padding-top: 0; }
@@ -299,7 +303,7 @@ input[type="date"], input[type="time"], input[type="email"], input[type="text"],
 .service-editor-fields input, .service-editor-fields select { width: 100%; min-height: var(--control-height-regular); }
 .service-date-field { display: grid; gap: 6px; min-width: 0; }
 .service-date-field > label { font-size: 14px; font-weight: 600; }
-.service-date-entry { position: relative; }
+.service-date-entry { --text-field-placeholder-end: 50px; position: relative; }
 .service-date-entry input { width: 100%; min-width: 0; min-height: var(--control-height-regular); padding-right: 50px; }
 .date-calendar-button { position: absolute; right: 1px; top: 1px; min-width: var(--control-height); height: var(--control-height); padding: 10px; border: 0; border-radius: 0; background: transparent; color: var(--brand-burgundy); display: grid; place-items: center; }
 .service-date-readable { font-size: 13px; color: var(--brand-navy-highlight); line-height: 1.4; }
@@ -308,7 +312,7 @@ input[type="date"], input[type="time"], input[type="email"], input[type="text"],
 .service-date-dialog { --dialog-width: 420px; --dialog-gutter: 4px; --dialog-padding: 12px; }
 .date-calendar-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
 .date-calendar-heading h3 { font-size: 20px; margin: 0; }
-.date-calendar-heading button { min-width: var(--control-height); min-height: var(--control-height); background: var(--brand-white); color: var(--brand-burgundy); font-size: 26px; }
+.date-calendar-heading button { min-width: var(--control-height); min-height: var(--control-height); font-size: 26px; }
 .large-date-calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0; }
 .large-date-calendar .calendar-weekday { text-align: center; font-size: 12px; font-weight: 600; padding: 10px 0; color: var(--brand-navy); }
 .large-date-calendar button { min-height: var(--control-height-large); min-width: 0; padding: 10px 0; border: 1px solid var(--brand-border); border-radius: 0; background: var(--brand-white); color: var(--brand-text); font-size: 17px; font-weight: 400; }
@@ -648,10 +652,11 @@ h1 { overflow-wrap: anywhere; }
 .profile-detail-layout .form { margin-top: 20px; }
 .availability-week { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; margin: 20px 0; align-items: start; }
 .availability-day { display: grid; grid-template-columns: 100px minmax(120px, 1fr) minmax(var(--time-field-min-width), 1fr) minmax(var(--time-field-min-width), 1fr) auto; gap: 16px; align-items: end; border-bottom: 1px solid var(--brand-border); padding: 16px 0; min-width: 0; }
-.availability-day > strong { align-self: center; }
-.availability-day > label { display: grid; gap: var(--field-gap); min-width: 0; }
-.availability-day :is(input, select) { width: 100%; min-width: 0; min-height: var(--control-height); }
-.availability-day > button { justify-self: end; min-height: var(--control-height); }
+.availability-day > strong { align-self: end; display: flex; align-items: center; min-height: var(--time-field-height); }
+.availability-day > :is(label, .text-field) { display: grid; gap: var(--field-gap); min-width: 0; font-size: 14px; font-weight: 600; line-height: 1.5; }
+/* Status, time entry and Save align to the canonical time-control height. */
+.availability-day :is(input, select) { width: 100%; min-width: 0; min-height: var(--time-field-height); }
+.availability-day > button { justify-self: end; min-height: var(--time-field-height); }
 @media (max-width: 760px) { .profile-detail-layout { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) {
   .form-fields-two { grid-template-columns: minmax(0, 1fr); }
@@ -667,12 +672,14 @@ h1 { overflow-wrap: anywhere; }
 .weekly-availability > summary { cursor: pointer; min-height: var(--control-height); font-weight: 600; color: var(--brand-navy); }
 @media (max-width: 1100px) {
   .availability-day { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .availability-day > strong, .availability-day > label:first-of-type { grid-column: 1 / -1; }
+  .availability-day > strong, .availability-day > .text-field:first-of-type { grid-column: 1 / -1; }
+  .availability-day > strong { display: block; min-height: 0; }
   .availability-day > button { grid-column: 1 / -1; }
 }
 @media (max-width: 480px) { .availability-day { grid-template-columns: minmax(0, 1fr); } }
 
 .copy-link-controls { display: flex; align-items: stretch; gap: 12px; }
+.copy-link-controls > .text-field { flex: 1; min-width: 0; }
 .copy-link-controls input { flex: 1; min-width: 0; width: 100%; min-height: var(--control-height); }
 .copy-link-controls button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex-shrink: 0; min-height: var(--control-height); white-space: nowrap; }
 .copy-link-status { margin: 8px 0 0; }
@@ -1233,14 +1240,15 @@ summary.service-week-heading .service-week-date { font-size: 15px; }
 /* Direct birth-date entry keeps every control usable without a browser's compact calendar popup. */
 .server-profile-form .birth-date-field { min-width: 0; }
 .server-profile-form .birth-date-field legend { margin-bottom: 8px; font-size: 16px; }
-.birth-date-controls { display: grid; grid-template-columns: minmax(0, .7fr) minmax(0, 1.5fr) minmax(0, 1fr); gap: 12px; }
+.birth-date-controls { --control-inline-padding: 12px; display: grid; grid-template-columns: minmax(0, .7fr) minmax(0, 1.5fr) minmax(0, 1fr); gap: 12px; }
 .birth-date-controls > div { display: grid; align-content: start; gap: 6px; min-width: 0; }
 .birth-date-controls label { color: var(--brand-navy-highlight); font-size: 14px; font-weight: 600; }
-.server-profile-form .birth-date-controls :is(input, select) { min-width: 0; min-height: var(--control-height-large); padding: 10px 12px; font-size: 16px; font-weight: 400; }
+.server-profile-form .birth-date-controls :is(input, select) { min-width: 0; min-height: var(--control-height-large); padding: 10px var(--control-inline-padding); font-size: 16px; font-weight: 400; }
 .birth-date-field .form-error { margin: 8px 0 0; font-size: 14px; }
 @media (max-width: 360px) {
   .birth-date-controls { grid-template-columns: minmax(0, .65fr) minmax(0, 1.4fr) minmax(0, 1fr); gap: 8px; }
-  .server-profile-form .birth-date-controls :is(input, select) { padding-inline: 8px; }
+  .birth-date-controls { --control-inline-padding: 8px; }
+  .server-profile-form .birth-date-controls :is(input, select) { padding-inline: var(--control-inline-padding); }
 }
 
 .list-search-title { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
@@ -1392,7 +1400,7 @@ a[href]:not(:where([role="button"], .sidebar-item, .guild-medal, .guild-identity
 .month-picker[data-appearance="heading"] > .month-picker-trigger { width: auto; margin-inline: auto; border-color: transparent; background: transparent; font-size: 24px; font-weight: 700; padding: 4px 8px; }
 .month-picker-dialog { width: min(420px, calc(100vw - 32px)); font-size: 16px; font-weight: 400; text-align: left; }
 .month-picker-year { display: grid; grid-template-columns: var(--control-height-regular) minmax(0, 1fr) var(--control-height-regular); align-items: end; gap: 12px; margin-bottom: 16px; }
-.month-picker-year > label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
+.month-picker-year > .text-field { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
 .month-picker-year input { width: 100%; min-height: var(--control-height-regular); text-align: center; font-size: 18px; }
 .month-picker-year-step { display: grid; place-items: center; min-height: var(--control-height-regular); padding: 10px; }
 .month-picker-year-step > .sidebar-icon { width: 20px; height: 20px; }
@@ -1453,7 +1461,7 @@ a[href]:not(:where([role="button"], .sidebar-item, .guild-medal, .guild-identity
 
 /* All time fields retain native entry while sharing readable text and touch-sized controls. */
 .time-field { display: grid; align-content: start; gap: var(--field-gap); min-width: 0; font-size: 14px; font-weight: 600; }
-.time-field-entry { position: relative; min-width: 0; }
+.time-field-entry { --text-field-placeholder-end: calc(var(--control-height) + 4px); position: relative; min-width: 0; }
 .time-field-entry > input { width: 100%; min-width: 0; min-height: var(--time-field-height); padding: 10px var(--control-inline-padding); font: 400 16px/1.5 var(--font-primary); padding-inline-end: calc(var(--control-height) + 4px); }
 .time-picker-button { position: absolute; inset-block: 0; inset-inline-end: 2px; margin-block: auto; display: grid; place-items: center; width: var(--control-height); height: var(--control-height); min-height: var(--control-height); padding: 10px; border: 0; }
 .time-picker-button > .sidebar-icon { width: 20px; height: 20px; }
@@ -1478,7 +1486,7 @@ a[href]:not(:where([role="button"], .sidebar-item, .guild-medal, .guild-identity
 
 .time-picker-dialog { --dialog-width: 420px; font-size: 16px; font-weight: 400; text-align: left; }
 .time-picker-parts { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: 12px; }
-.time-picker-parts > label { display: grid; gap: var(--field-gap); font-size: 14px; font-weight: 600; }
+.time-picker-parts > .text-field { display: grid; gap: var(--field-gap); font-size: 14px; font-weight: 600; }
 .time-picker-parts input { width: 100%; min-width: 0; min-height: var(--time-field-height); padding: 8px 12px; text-align: center; font: 600 24px/1.2 var(--font-primary); }
 .time-picker-colon { display: grid; place-items: center; height: var(--time-field-height); font-size: 24px; }
 .time-picker-period { display: grid; gap: var(--field-gap); margin-block: 16px; font-size: 14px; font-weight: 600; }
@@ -1513,7 +1521,7 @@ a[href]:not(:where([role="button"], .sidebar-item, .guild-medal, .guild-identity
 .pending-button-size .button-spinner { animation: none; }
 
 /* Text entry shares focus feedback without moving the field or delaying its keyboard outline. */
-:where(input:not([type]), input:is([type="text"], [type="email"], [type="tel"], [type="url"], [type="password"], [type="search"], [type="number"]), textarea) {
+:where(input:not([type]), input:is([type="text"], [type="email"], [type="tel"], [type="url"], [type="password"], [type="search"], [type="number"]), textarea, select, .text-field-entry > input) {
   transition: border-color var(--motion-fast) var(--motion-easing), box-shadow var(--motion-fast) var(--motion-easing), background-color var(--motion-fast) var(--motion-easing);
   &:focus:not(:disabled, [readonly]) { border-color: var(--brand-navy); box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand-navy) 15%, transparent); }
   &:focus-visible { outline: 2px solid var(--brand-navy); outline-offset: 2px; }
@@ -1529,7 +1537,7 @@ a[href]:not(:where([role="button"], .sidebar-item, .guild-medal, .guild-identity
 .service-editor-fields > .text-field { font-size: 14px; }
 .text-field-label { min-block-size: 1.5em; font-weight: 600; line-height: 1.5; }
 .text-field-entry { position: relative; min-width: 0; font-size: 16px; }
-.text-field-entry > :is(input, textarea) { display: block; width: 100%; min-width: 0; }
+.text-field-entry > :is(input, textarea, select) { display: block; width: 100%; min-width: 0; }
 /* Match the first text line while preserving native multiline entry and vertical resizing. */
 .text-field-entry-multiline > textarea { padding: .55rem var(--control-inline-padding); font: inherit; line-height: 1.5; resize: vertical; }
 .text-field-entry-multiline > .text-field-placeholder { align-items: start; padding-block: calc(.55rem + 1px); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
@@ -1540,13 +1548,17 @@ a[href]:not(:where([role="button"], .sidebar-item, .guild-medal, .guild-identity
 
 /* Labels float inside their reserved row; placeholders and field geometry remain unchanged. */
 .text-field-label { transform-origin: left top; transition: translate var(--motion-standard) var(--motion-easing), scale var(--motion-standard) var(--motion-easing); }
-:where(.text-field:focus-within, .text-field:has(> .text-field-entry > :is(input, textarea):not(:placeholder-shown)), .text-field:has(> .text-field-entry > :is(input, textarea):autofill)) > .text-field-label { translate: 0 calc(-1 * var(--input-label-lift)); scale: var(--input-label-scale); }
-@media (prefers-reduced-motion: reduce) { .text-field-label { translate: none; scale: 1; transition: none; } }
+:where(.text-field:has(> .text-field-entry > :is(input, textarea):not(:placeholder-shown)), .text-field:has(> .text-field-entry > :is(input, textarea):autofill), .text-field:has(> .text-field-entry > select)) > .text-field-label,
+:where(.text-field:has(> .text-field-entry > :is(input, textarea):not(:placeholder-shown)), .text-field:has(> .text-field-entry > :is(input, textarea):autofill), .text-field:has(> .text-field-entry > select)) > .field-label-with-help > .text-field-label { translate: 0 calc(-1 * var(--input-label-lift)); scale: var(--input-label-scale); }
+/* Focus remains visible when a populated or autofilled field's label is already raised. */
+:where(.text-field:focus-within) > .text-field-label,
+:where(.text-field:focus-within) > .field-label-with-help > .text-field-label { translate: 0 calc(-2 * var(--input-label-lift)); scale: var(--input-label-scale); }
+@media (prefers-reduced-motion: reduce) { .text-field .text-field-label { translate: none; scale: 1; transition: none; } }
 
 /* Keep the native placeholder for assistive technology and no-CSS fallback. The decorative
    copy provides portable translation without changing input text, padding or hit targets. */
 .text-field-entry:has(> .text-field-placeholder) > :is(input, textarea)::placeholder { color: transparent; }
-.text-field-placeholder { position: absolute; inset-block: 0; inset-inline-start: var(--text-field-placeholder-inset, calc(var(--control-inline-padding) + 1px)); inset-inline-end: calc(var(--control-inline-padding) + 1px); display: flex; align-items: center; overflow: clip; white-space: nowrap; color: var(--input-placeholder-color); font-weight: 400; pointer-events: none; user-select: none; opacity: 0; translate: calc(-1 * var(--input-placeholder-slide)) 0; transition: opacity var(--motion-standard) var(--motion-easing), translate var(--motion-standard) var(--motion-easing); }
+.text-field-placeholder { position: absolute; inset-block: 0; inset-inline-start: var(--text-field-placeholder-inset, calc(var(--control-inline-padding) + 1px)); inset-inline-end: var(--text-field-placeholder-end, calc(var(--control-inline-padding) + 1px)); display: flex; align-items: center; overflow: clip; white-space: nowrap; color: var(--input-placeholder-color); font-weight: 400; pointer-events: none; user-select: none; opacity: 0; translate: calc(-1 * var(--input-placeholder-slide)) 0; transition: opacity var(--motion-standard) var(--motion-easing), translate var(--motion-standard) var(--motion-easing); }
 .text-field-entry:has(> :is(input, textarea):placeholder-shown:not(:focus)) > .text-field-placeholder { opacity: 1; translate: none; }
 /* Clearing restores the example without requiring focus to leave the field. */
 .text-field-entry[data-placeholder-restored]:has(> :is(input, textarea):placeholder-shown) > .text-field-placeholder { opacity: 1; translate: none; }
@@ -1575,3 +1587,11 @@ a[href]:not(:where([role="button"], .sidebar-item, .guild-medal, .guild-identity
   .animated-checkbox > svg { display: none; }
   .animated-checkbox > input[type="checkbox"] { opacity: 1; appearance: auto; width: 100%; height: 100%; min-height: 0; }
 }
+
+/* Specialized entry geometry stays local; focus, labels and placeholder motion stay in TextField. */
+.month-picker-year .text-field-entry { font-size: 18px; }
+.month-picker-year .text-field-placeholder { justify-content: center; }
+.time-picker-parts .text-field-entry { font: 600 24px/1.2 var(--font-primary); }
+.time-picker-parts .text-field-placeholder { justify-content: center; font: inherit; }
+:is(.service-form-fields, .month-service-row, .pattern-setting, .month-setup-heading, .configuration-file-tools) > .text-field { font-size: 14px; }
+.server-birth-profile-row .text-field { align-content: start; }

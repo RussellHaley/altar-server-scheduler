@@ -22,6 +22,7 @@ export function interactionHelp(element: HTMLElement): string {
     const input = element as HTMLInputElement;
     if (input.readOnly) return lower.includes("link") ? "Select and copy this invitation link to share with the invited person." : "This value is shown for reference and cannot be edited here.";
     if (element.matches(".service-date-entry input")) return "Type a date such as 15 Nov 2026, or use the calendar icon.";
+    if (element.matches(".time-field-entry > input")) return "Enter a time such as 9:30 am or 14:30, or use the clock button.";
     if (input.type === "search") return "Filter this list as you type. Use the X inside the field or Escape to clear the search.";
     if (input.type === "file") return "Load a saved Mass settings file to fill the month’s preview.";
     if (input.type === "month") return "Choose the month of Masses to prepare. Review the dates and times before saving.";

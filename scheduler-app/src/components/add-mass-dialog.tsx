@@ -1,5 +1,7 @@
 "use client";
 
+import { TextField } from "./text-field";
+
 import { busyDialogProps } from "./dialog-behavior";
 
 import { createPortal } from "react-dom";
@@ -30,7 +32,7 @@ export function AddMassDialog({ rotas, templates, today, noticeId }: { rotas: Ro
     {saved?.target && createPortal(<p className="mass-added-status"><span>Mass added to {saved.rotaName}.</span><LoadingLink href={`/admin/services/${saved.serviceId}`} pendingLabel="Opening Mass…" help="Open the newly added Mass and its serving positions">Open Mass</LoadingLink></p>, saved.target)}
     <dialog ref={dialog} id={`${id}-dialog`} className="app-dialog add-mass-dialog" aria-labelledby={`${id}-title`} {...busyDialogProps(saving)}>
       <div className="dialog-heading add-mass-dialog-heading"><h2 id={`${id}-title`}>Add Mass</h2><DialogCloseButton label="Close Add Mass" disabled={saving} onClick={() => dialog.current?.close()} /></div>
-      {selected && <><label className="dialog-rota-choice">Rota<select autoFocus value={selected.id} disabled={saving} onChange={(event) => setSelectedId(event.target.value)}>{rotas.map((rota) => <option key={rota.id} value={rota.id}>{rota.name}</option>)}</select></label>
+      {selected && <><TextField select label={"Rota"} fieldClassName="dialog-rota-choice" autoFocus value={selected.id} disabled={saving} onChange={(event) => setSelectedId(event.target.value)}>{rotas.map((rota) => <option key={rota.id} value={rota.id}>{rota.name}</option>)}</TextField>
         <ServiceForm key={`${selected.id}-${version}`} rotaId={selected.id} templates={templates} min={selected.min} max={selected.max} configuration={selected.configuration} published={selected.published} onSaved={savedMass} onPendingChange={setSaving} onCancel={() => dialog.current?.close()} initial={{ name: "", date: today >= selected.min && today <= selected.max ? today : selected.min, time: "", templateId: "" }} />
       </>}
     </dialog>

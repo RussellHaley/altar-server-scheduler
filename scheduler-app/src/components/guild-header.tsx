@@ -5,6 +5,7 @@ import Image from "next/image";
 import coatOfArms from "@/assets/branding/ordinariate-coat-of-arms.png";
 import guildMedal from "@/assets/branding/saint-stephen-medal.avif";
 import { LoadingLink } from "./loading-link";
+import { ExternalResourceLink } from "./external-resource-link";
 
 // Keep the browser fallback bounded if development refresh briefly replaces the stylesheet.
 const medalFallbackWidth = 132;
@@ -41,7 +42,7 @@ export function GuildHeader({ homeHref }: { homeHref: "/account" | "/signin" }) 
         <span className="guild-subtitle">ALTAR SERVER SCHEDULER</span>
       </a>
       <div className="parish-identity">
-        <Image className="parish-arms" src={coatOfArms} alt="Ordinariate coat of arms" priority sizes="(max-width: 700px) 54px, (max-width: 1000px) 96px, 112px" />
+        <ExternalResourceLink className="parish-arms-link" href="https://sjhn.ordinariate.ca/" label="Saint John Henry Newman parish website" help="Visit the parish website in a new tab"><Image className="parish-arms" src={coatOfArms} alt="Ordinariate coat of arms" priority sizes="(max-width: 700px) 54px, (max-width: 1000px) 96px, 112px" /></ExternalResourceLink>
         <div className="parish-copy"><p className="parish-name">SAINT JOHN<br />HENRY NEWMAN<br />CATHOLIC CHURCH</p>
           <p className="ordinariate-name">The Personal Ordinariate<br />of the Chair of Saint Peter</p></div>
       </div>

@@ -1,3 +1,4 @@
+import { PhoneField } from "@/components/phone-field";
 import { TextField } from "@/components/text-field";
 import { inputLimits } from "@/lib/input-limits";
 import { inputPlaceholders } from "@/lib/input-placeholders";
@@ -32,7 +33,7 @@ export default async function AccountPage() {
     <p><a href="/account">← My Schedule</a></p><header className="page-heading-actions"><h1>Household &amp; Settings</h1></header>
     <div className="grid">
       <section className="card"><h2>Contact</h2><dl className="details"><dt>Email</dt><dd>{account.email}</dd></dl>
-        <form action={updateOwnAccountContact} className="form"><fieldset className="form-fields-two"><TextField label="Full Name" fieldClassName="field-full" name="displayName" placeholder={inputPlaceholders.fullName} defaultValue={account.displayName} maxLength={inputLimits.accountName} required /><TextField label="Primary phone" hint="Include the area code." name="phonePrimary" placeholder={inputPlaceholders.phone} type="tel" defaultValue={account.phonePrimary ?? ""} /><TextField label="Secondary phone" hint="Include the area code." name="phoneSecondary" placeholder={inputPlaceholders.phone} type="tel" defaultValue={account.phoneSecondary ?? ""} /></fieldset><button type="submit">Update contact</button></form>
+        <form action={updateOwnAccountContact} className="form"><fieldset className="form-fields-two"><TextField label="Full Name" fieldClassName="field-full" name="displayName" placeholder={inputPlaceholders.fullName} defaultValue={account.displayName} maxLength={inputLimits.accountName} required /><PhoneField label="Primary phone" name="phonePrimary" defaultValue={account.phonePrimary ?? ""} /><PhoneField label="Secondary phone" name="phoneSecondary" defaultValue={account.phoneSecondary ?? ""} /></fieldset><button type="submit">Update contact</button></form>
       </section>
       <section className="card"><h2>Household profiles</h2>{householdProfiles.length === 0 ? <UnlinkedServerProfile embedded accountId={account.id} email={account.email} administrator={session.user.isAdministrator} /> : <ul className="plain-list">{householdProfiles.map((profile) => <li key={profile.id}><span><strong>{displayName(profile)}</strong><small>{profile.kind === "MINOR" ? "Child" : "Adult"} · {profile.status.toLowerCase()}</small></span></li>)}</ul>}</section>
     </div>
@@ -51,7 +52,7 @@ export default async function AccountPage() {
             <input type="hidden" name="profileId" value={profile.id} />
             <input type="hidden" name="dayOfWeek" value={dayOfWeek} />
             <strong>{weekday}</strong>
-            <label>Status <select name="isAvailable" defaultValue={rule?.isAvailable === false ? "false" : "true"}><option value="true">Available</option><option value="false">Unavailable</option></select></label>
+            <TextField select label={"Status"} name="isAvailable" defaultValue={rule?.isAvailable === false ? "false" : "true"}><option value="true">Available</option><option value="false">Unavailable</option></TextField>
             <TimeField label="From" name="availableFrom" defaultValue={timeValue(rule?.availableFromMinutes)} />
             <TimeField label="Until" name="availableUntil" defaultValue={timeValue(rule?.availableUntilMinutes)} />
             <button type="submit">Save</button>

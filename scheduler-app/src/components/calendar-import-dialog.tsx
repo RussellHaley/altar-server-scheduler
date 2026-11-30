@@ -1,5 +1,7 @@
 "use client";
 
+import { TextField } from "./text-field";
+
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { importCalendarFile } from "@/app/actions";
 import { calendarUploadLimits } from "@/lib/calendar-upload-limits";
@@ -42,7 +44,7 @@ export function CalendarImportDialog() {
       <div className="dialog-heading"><h2 id={`${id}-title`}>{result?.completed ? "Calendar Imported" : "Import Parish Calendar"}</h2><DialogCloseButton label="Close Import Calendar" disabled={busy} onClick={() => dialog.current?.close()} /></div>
       <p>{result?.completed ? `${result.massCount} Masses imported into ${result.months.length} unpublished ${result.months.length === 1 ? "rota" : "rotas"}.` : "Choose a calendar JSON file. Each month becomes its own unpublished rota."}</p>
       <form ref={form} onSubmit={(event) => { event.preventDefault(); submit(new FormData(event.currentTarget)); }} className="form">
-        {!result?.completed && <label>Calendar File<input type="file" name="calendar" accept=".json,application/json" required disabled={busy} aria-describedby={`${id}-file-help`} onChange={(event) => { setResult(null); setSelected(Boolean(event.target.files?.length)); }} /><span id={`${id}-file-help`} className="field-help">JSON · Up to {calendarUploadLimits.sizeLabel}</span></label>}
+        {!result?.completed && <TextField label={"Calendar File"} details={<><span id={`${id}-file-help`} className="field-help">JSON · Up to {calendarUploadLimits.sizeLabel}</span></>} type="file" name="calendar" accept=".json,application/json" required disabled={busy} aria-describedby={`${id}-file-help`} onChange={(event) => { setResult(null); setSelected(Boolean(event.target.files?.length)); }} />}
         {result?.success && <section aria-label="Monthly rotas" aria-live="polite">
           {!result.completed && <p><strong>{result.massCount} Masses · {result.months.length} monthly {result.months.length === 1 ? "rota" : "rotas"}</strong></p>}
           <ul className="calendar-import-months">{result.months.map((month) => <li key={month.name}>
