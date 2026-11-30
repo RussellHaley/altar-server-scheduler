@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { PrismaClient } from "@prisma/client";
+import { createPrismaClient } from "../prisma/client";
 import { ensureStarterConfiguration } from "../prisma/starter-configuration";
 import { setQualification } from "../src/lib/qualification-management";
 import { createServiceWithSlots } from "../src/lib/service-management";
 
 assert.ok(new URL(process.env.DATABASE_URL ?? "").pathname.endsWith("_test"), "Use an isolated database ending in _test");
-const db = new PrismaClient();
+const db = createPrismaClient();
 async function main() {
   await ensureStarterConfiguration(db);
   await db.userAccount.create({ data: { id: "qualification-actor", email: "russ.haley@gmail.com", displayName: "Matrix Administrator", isAdministrator: true } });

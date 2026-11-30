@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { PrismaClient } from "@prisma/client";
+import { createPrismaClient } from "../prisma/client";
 import { ensureStarterConfiguration } from "../prisma/starter-configuration";
 import { createServiceWithSlots } from "../src/lib/service-management";
 import { savePositionAssignment } from "../src/lib/assignment-management";
 import { unpublishRotaRecord } from "../src/lib/rota-publication";
 
 assert.ok(new URL(process.env.DATABASE_URL ?? "").pathname.endsWith("_test"), "Use an isolated database ending in _test");
-const db = new PrismaClient(), prefix = `unpublish-${randomUUID()}`, actor = `${prefix}-actor`, rotaId = `${prefix}-rota`, profileId = `${prefix}-server`;
+const db = createPrismaClient(), prefix = `unpublish-${randomUUID()}`, actor = `${prefix}-actor`, rotaId = `${prefix}-rota`, profileId = `${prefix}-server`;
 async function main() {
   try {
     await ensureStarterConfiguration(db);

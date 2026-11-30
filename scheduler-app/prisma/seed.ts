@@ -1,7 +1,7 @@
-import { PrismaClient } from "@prisma/client";
+import { createPrismaClient } from "./client";
 import { ensureStarterConfiguration } from "./starter-configuration";
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 ensureStarterConfiguration(prisma)
   .then(() => console.log("Starter roles and service templates are ready."))

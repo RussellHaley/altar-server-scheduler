@@ -1,6 +1,6 @@
-import { PrismaClient } from "@prisma/client";
+import { createPrismaClient } from "../prisma/client";
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 async function main() {
   if (process.env.APP_ENV !== "local" || process.env.AUTH_DEV_MODE !== "true") {

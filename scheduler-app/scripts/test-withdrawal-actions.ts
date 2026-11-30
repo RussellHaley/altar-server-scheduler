@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { PrismaClient } from "@prisma/client";
+import { createPrismaClient } from "../prisma/client";
 import { ensureStarterConfiguration } from "../prisma/starter-configuration";
 import { createServiceWithSlots } from "../src/lib/service-management";
 import { savePositionAssignment } from "../src/lib/assignment-management";
@@ -12,7 +12,7 @@ import { ownCalendarUndos } from "../src/lib/calendar-assignments";
 // These integration checks must never create fixtures in the shared parish database.
 const database = new URL(process.env.DATABASE_URL ?? "");
 assert.ok(database.pathname.endsWith("_test"), "DATABASE_URL must name an isolated database ending in _test");
-const db = new PrismaClient();
+const db = createPrismaClient();
 const prefix = `withdrawal-test-${randomUUID()}-`;
 const actor = prefix + "actor", other = prefix + "other", rotaId = prefix + "rota";
 const own = prefix + "own", replacement = prefix + "replacement", blocked = prefix + "blocked", inactive = prefix + "inactive", busy = prefix + "busy", child = prefix + "child";

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { PrismaClient } from "@prisma/client";
+import { createPrismaClient } from "../prisma/client";
 import { existingMonthlyRota } from "../src/lib/monthly-rota-reservation";
 
 assert.ok(new URL(process.env.DATABASE_URL ?? "").pathname.endsWith("_test"), "Use an isolated database ending in _test");
-const db = new PrismaClient(), prefix = `month-reservation-${randomUUID()}-`;
+const db = createPrismaClient(), prefix = `month-reservation-${randomUUID()}-`;
 async function main() {
   try {
     for (const [month, state] of [["2030-12", "PUBLISHED"], ["2031-01", "DRAFT"]] as const) {
