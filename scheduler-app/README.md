@@ -132,11 +132,19 @@ and generate a CycloneDX 1.6 SBOM for that exact image ID:
 
 ```bash
 bash deployment/scripts/build-release.sh sjhn-scheduler:release \
-  deployment/artifacts/sjhn-scheduler-release.cdx.json &&
-grype sbom:deployment/artifacts/sjhn-scheduler-release.cdx.json
+  deployment/artifacts/sjhn-scheduler-release.cdx.json
 ```
 
-Keep the SBOM with the release image. The production container calls Prisma
+To generate an SBOM and a Grype JSON report for an existing local image, install
+Docker, Syft and Grype, then run:
+
+```bash
+bash deployment/scripts/scan-image.sh sjhn-scheduler:release \
+  deployment/artifacts/sjhn-scheduler-release
+```
+
+The output prefix produces `.cdx.json` and `.grype.json` files. Keep both with
+the release image. The production container calls Prisma
 directly on startup. For manual startup data or calendar imports in that
 container, run `./node_modules/.bin/tsx prisma/seed.ts` or
 `./node_modules/.bin/tsx scripts/import-calendar.ts` with the calendar file and
