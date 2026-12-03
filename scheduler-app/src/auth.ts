@@ -1,4 +1,4 @@
-import { googleSignInConfigured, localInvitationLoginEnabled } from "@/lib/sign-in-configuration";
+import { googleSignInConfigured, localInvitationLoginEnabled, trialSignInEnabled } from "@/lib/sign-in-configuration";
 import { hashEnrollmentToken, isInvitationUsable } from "@/lib/enrollment";
 import { accountName, accountNameMissing } from "@/lib/account-name";
 import NextAuth from "next-auth";
@@ -7,6 +7,7 @@ import Credentials from "next-auth/providers/credentials";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "@/lib/prisma";
 import { developmentLoginEmails } from "@/lib/development-login";
+import { validTrialCredentials } from "@/lib/trial-credentials";
 
 const adminEmails = new Set(
   (process.env.ADMIN_EMAILS ?? "")
@@ -34,8 +35,10 @@ async function ensureDomainAccount(user: { id?: string; email?: string | null; n
 
   if (!adminEmails.has(email)) return;
 
-  await prisma.userAccount.create({
-    data: {
+  await prisma.userAccount.upsert({
+    where: { email },
+    update: { isAdministrator: true },
+    create: {
       email,
       displayName: user.name || email,
       authUserId,
@@ -51,6 +54,21 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   pages: { signIn: "/signin", error: "/signin" },
   providers: [
     ...(googleSignInConfigured() ? [Google] : []),
+    ...(trialSignInEnabled() ? [Credentials({
+      id: "trial-login",
+      name: "Trial sign-in",
+      credentials: { email: { type: "email" }, passcode: { type: "password" } },
+      async authorize(credentials) {
+        const email = String(credentials?.email ?? "").trim().toLowerCase();
+        if (!await validTrialCredentials(email, credentials?.passcode)) return null;
+        if (adminEmails.has(email)) return { id: `dev-${email}`, email, name: "Trial administrator" };
+        const account = await prisma.userAccount.findUnique({
+          where: { email },
+          include: { adultProfile: true, authUser: { select: { name: true } } },
+        });
+        return account ? { id: `dev-${email}`, email, name: accountName(account) } : null;
+      },
+    })] : []),
     Credentials({
       id: "dev-login",
       name: "Development login",

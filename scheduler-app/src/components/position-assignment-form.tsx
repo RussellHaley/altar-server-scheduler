@@ -6,22 +6,34 @@ import { PendingButtonContent } from "./pending-button-content";
 
 import { useSaveFeedback } from "./save-feedback";
 
-import { useActionState, useEffect, useId, useRef, useState } from "react";
+import { useActionState, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { assignProfile, clearAssignment } from "@/app/actions";
 import { LoadingLink } from "./loading-link";
 import { NavigationIcon } from "./navigation-icon";
 import { submitControlledForm } from "./controlled-form";
+import { afterDialogExit, busyDialogProps } from "./dialog-behavior";
+import { DialogCloseButton } from "./dialog-close-button";
 
 type ServerChoice = { id: string; name: string; unavailable?: boolean; assignedPosition?: { slotId: string; name: string } };
-export function PositionAssignmentForm({ slotId, positionName, assignedProfileId, assignedProfileName, servers, qualificationsHref, assignedUnavailable = false, clergy = false }: {
-  slotId: string; positionName: string; assignedProfileId?: string; assignedProfileName?: string; servers: ServerChoice[]; qualificationsHref: string; assignedUnavailable?: boolean; clergy?: boolean;
+export function PositionAssignmentForm({ slotId, positionName, assignmentId, assignedProfileId, assignedProfileName, servers, qualificationsHref, assignedUnavailable = false, clergy = false }: {
+  slotId: string; positionName: string; assignmentId?: string; assignedProfileId?: string; assignedProfileName?: string; servers: ServerChoice[]; qualificationsHref: string; assignedUnavailable?: boolean; clergy?: boolean;
 }) {
   const [state, action, pending] = useActionState(assignProfile, { success: false, message: "" });
   const [cleared, clearAction, clearing] = useActionState(clearAssignment, { success: false, message: "" });
   const field = useRef<HTMLDivElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [removing, setRemoving] = useState<{ id: string; profileId: string; name: string }>();
+  const [removeError, setRemoveError] = useState("");
+  useLayoutEffect(() => { if (removing) dialog.current?.showModal(); }, [removing]);
   const [notice, setNotice] = useState({ success: false, message: "" });
   useEffect(() => { if (state.message) { setNotice(state); if (state.success) field.current?.querySelector<HTMLElement>("select, a")?.focus(); } }, [state]);
-  useEffect(() => { if (cleared.message) { setNotice(cleared); if (cleared.success) field.current?.querySelector<HTMLElement>("select, a")?.focus(); } }, [cleared]);
+  useEffect(() => {
+    if (!cleared.message) return;
+    if (cleared.success) {
+      setNotice(cleared);
+      dialog.current?.close();
+    } else setRemoveError(cleared.message);
+  }, [cleared]);
   const saving = pending || clearing;
   const id = useId();
   const [selected, setSelected] = useState(assignedProfileId ?? "");
@@ -57,9 +69,31 @@ export function PositionAssignmentForm({ slotId, positionName, assignedProfileId
       {available && <button type="submit" form={`${id}-form`} disabled={!canSave} aria-busy={pending} data-tooltip={saveHelp}><PendingButtonContent pending={pending} pendingLabel="Saving…">{assignedProfileId ? "Save" : "Assign"}</PendingButtonContent></button>}
       {assignedProfileId && <>
         <LoadingLink href={`/admin/servers/${assignedProfileId}`} className="assignment-profile-link" keepContentWhilePending pendingLabel="Opening Profile…" help={`Open ${assignedProfileName ?? "the assigned person"}’s server profile`}><NavigationIcon name="user" /><span className="visually-hidden">View Profile</span></LoadingLink>
-        <form method="post" onSubmit={(event) => submitControlledForm(event, clearAction, saving)} className="unassign-position-form"><input type="hidden" name="slotId" value={slotId} /><button type="submit" className="quiet-button" disabled={saving} aria-busy={clearing} data-tooltip={`Remove the assignment for ${positionName}; keep the server profile`}><PendingButtonContent pending={clearing} pendingLabel="Removing…">Unassign</PendingButtonContent></button></form>
+        {assignmentId && <div><button type="button" className="quiet-button" disabled={saving} aria-haspopup="dialog" aria-controls={`${id}-unassign`} data-tooltip={`Review before removing the assignment for ${positionName}`} onClick={() => {
+          setNotice({ success: false, message: "" });
+          setRemoveError("");
+          setRemoving({ id: assignmentId, profileId: assignedProfileId, name: assignedProfileName ?? "the assigned person" });
+        }}>Unassign</button></div>}
       </>}
     </div>
+    <dialog ref={dialog} id={`${id}-unassign`} className="app-dialog" aria-labelledby={`${id}-unassign-title`} aria-describedby={`${id}-unassign-description`} {...busyDialogProps(clearing)} onClose={() => {
+      if (dialog.current?.open) return;
+      if (cleared.success && !assignedProfileId) field.current?.querySelector<HTMLElement>("select, a")?.focus();
+      afterDialogExit(dialog.current, () => setRemoving(undefined));
+    }}>
+      <div className="dialog-heading"><h2 id={`${id}-unassign-title`}>Remove Assignment?</h2><DialogCloseButton disabled={clearing} onClick={() => dialog.current?.close()} /></div>
+      {removing && <form action={clearAction} className="form">
+        <input type="hidden" name="slotId" value={slotId} />
+        <input type="hidden" name="assignmentId" value={removing.id} />
+        <input type="hidden" name="profileId" value={removing.profileId} />
+        <p id={`${id}-unassign-description`}>Are you sure you want to remove <strong>{removing.name}</strong> from <strong>{positionName}</strong> at this Mass?</p>
+        {removeError && <p className="form-error" role="alert">{removeError}</p>}
+        <div className="dialog-actions">
+          <button autoFocus type="button" className="quiet-button" disabled={clearing} onClick={() => dialog.current?.close()}>Cancel</button>
+          <button type="submit" disabled={clearing || assignmentId !== removing.id || assignedProfileId !== removing.profileId} aria-busy={clearing}><PendingButtonContent pending={clearing} pendingLabel="Removing…">Confirm Unassign</PendingButtonContent></button>
+        </div>
+      </form>}
+    </dialog>
     <p id={`${id}-message`} className={notice.success ? "assignment-saved" : "form-error"} role={notice.success ? "status" : "alert"}>{notice.message}</p>
   </div>;
 }

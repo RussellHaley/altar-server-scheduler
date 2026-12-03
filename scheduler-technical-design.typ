@@ -33,7 +33,7 @@ This document defines the recommended technical architecture for the Altar Serve
 - Docker Compose development and deployment baseline
 - TypeScript scheduling engine
 
-The existing Lua scheduler is treated as a prototype for scheduling concepts and test data. The production application should implement the scheduling engine in TypeScript so that it shares the same domain model, validation rules, and database access layer as the web application.
+The scheduling engine belongs in TypeScript so that it shares the application's domain model, validation rules, and database access layer. The retired prototype remains available in Git history.
 
 = Architectural Decision
 
@@ -783,26 +783,9 @@ Assignment-decline notifications should identify the affected profile and be sen
 
 #req("NOT-007")[The system shall send enrollment and maturation invitation emails through the notification provider interface.]
 
-= Migration From Existing Lua Prototype
+= Scheduling Implementation
 
-The existing Lua files contain reusable concepts:
-
-- `role_definitions.lua` maps to the `roles` table
-- `mass_definitions.lua` maps to `service_templates` and `service_template_position_requirements`
-- `servers.lua` maps partly to `server_profiles`, `role_qualifications`, and availability
-- `assignServersToMass` maps to the first TypeScript scheduling engine
-
-The Lua code should not be used as the production runtime unless a later architectural decision reverses this document.
-
-Migration steps:
-
-1. Normalize role codes and names.
-2. Convert Mass definitions into service templates.
-3. Convert server records into Server Profiles.
-4. Convert server role arrays into Role Qualifications.
-5. Convert day-based availability into the first availability model.
-6. Port the scheduling algorithm into TypeScript.
-7. Add tests that compare known Lua-style inputs against expected TypeScript Administrator outputs.
+The retired scheduling prototype, its launcher and generated sample output have been removed. Git history preserves the original implementation. Current roles, service templates, profiles, qualifications and availability belong to the TypeScript application and PostgreSQL schema. Future scheduling work should use these shared models and validate qualification, availability, overlap and duplicate-assignment rules through TypeScript tests.
 
 = Testing Requirements
 

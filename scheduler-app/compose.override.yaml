@@ -12,4 +12,5 @@ services:
       - ./prisma:/app/prisma
       - ./scripts:/app/scripts
       - ./next.config.ts:/app/next.config.ts:ro
+      - ./prisma.config.ts:/app/prisma.config.ts:ro
       - ./tsconfig.json:/app/tsconfig.json:ro

@@ -44,7 +44,8 @@ After the first build, start with `docker compose up -d` and stop with
 `package.json`, `package-lock.json`, or the Dockerfile. After changing the Prisma
 schema or adding migrations, run `docker compose restart app` to regenerate the
 client and apply migrations. Create new development migrations with
-`docker compose exec app npm run db:migrate`.
+`docker compose exec app npm run db:migrate`, then use
+`docker compose exec app npm run db:generate` to regenerate the client.
 
 To test the production image locally, omit the development override explicitly:
 

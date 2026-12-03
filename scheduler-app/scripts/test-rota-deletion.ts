@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { PrismaClient, type RotaState } from "@prisma/client";
+import type { RotaState } from "@prisma/client";
+import { createPrismaClient } from "../prisma/client";
 import { ensureStarterConfiguration } from "../prisma/starter-configuration";
 import { createServiceWithSlots } from "../src/lib/service-management";
 import { savePositionAssignment } from "../src/lib/assignment-management";
 import { deleteRotaRecord } from "../src/lib/rota-deletion";
 
 assert.ok(new URL(process.env.DATABASE_URL ?? "").pathname.endsWith("_test"), "Use an isolated database ending in _test");
-const db = new PrismaClient(), prefix = `delete-${randomUUID()}`, actor = `${prefix}-actor`, profileId = `${prefix}-profile`;
+const db = createPrismaClient(), prefix = `delete-${randomUUID()}`, actor = `${prefix}-actor`, profileId = `${prefix}-profile`;
 const year = new Date().getUTCFullYear() + 2;
 async function snapshot(rotaId: string) {
   const rota = await db.rota.findUniqueOrThrow({ where: { id: rotaId } });

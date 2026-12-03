@@ -2,7 +2,7 @@ import { utcDateKey, isoDateFormat } from "@/lib/calendar-date";
 import { AccordionSummary } from "@/components/accordion-summary";
 import { TorchbearerPairControl } from "@/components/torchbearer-pair-control";
 import { canEditRota } from "@/lib/rota-state";
-import { massAvailability, massAvailabilityInclude } from "@/lib/mass-availability";
+import { assignmentUnavailable, massAvailabilityInclude } from "@/lib/mass-availability";
 import { StaffingBadge } from "@/components/staffing-badge";
 import { massStaffing } from "@/lib/mass-staffing";
 import { CalendarLink } from "@/components/calendar-link";
@@ -32,9 +32,12 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   const service = await prisma.service.findUnique({ where: { id }, include: { template: { select: { key: true } }, rota: true, slots: { include: { assignment: { include: { profile: { include: massAvailabilityInclude(id) } } }, requirement: { include: { role: true } } }, orderBy: [{ requirement: { displayOrder: "asc" } }, { slotNumber: "asc" }] } } });
   if (!service) notFound();
+  if (service.cancelledAt) return <main className="shell"><h1>{service.name}</h1><p role="status">This Mass has been cancelled.</p><CalendarLink href={`/admin/calendar?rota=${service.rotaId}`}>← Rota Calendar</CalendarLink></main>;
   const [profiles, rotaServices, templates] = await Promise.all([
-    prisma.serverProfile.findMany({ where: { status: "ACTIVE" }, include: { qualifications: true, ...massAvailabilityInclude(id) }, orderBy: [{ lastName: "asc" }, { firstName: "asc" }] }),
-    prisma.service.findMany({ where: { rotaId: service.rotaId }, select: { id: true, startsAt: true }, orderBy: [{ startsAt: "asc" }, { id: "asc" }] }),
+    prisma.serverProfile.findMany({ where: { status: "ACTIVE" }, include: { qualifications: true, ...massAvailabilityInclude(id), assignments: { where: { slot: { state: "ASSIGNED", service: {
+      id: { not: id }, startsAt: service.startsAt, cancelledAt: null, rota: { state: { notIn: ["CANCELLED", "REPLACED"] } },
+    } } }, select: { id: true } } }, orderBy: [{ lastName: "asc" }, { firstName: "asc" }] }),
+    prisma.service.findMany({ where: { rotaId: service.rotaId, cancelledAt: null }, select: { id: true, startsAt: true }, orderBy: [{ startsAt: "asc" }, { id: "asc" }] }),
     prisma.serviceTemplate.findMany({ where: { isActive: true, requirements: { some: {} } }, orderBy: { name: "asc" } }),
   ]);
   const currentDay = parishDateKey(service.startsAt);
@@ -48,16 +51,16 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
   const teamSlots = serverSlots.filter((slot) => !staffing.team.additionalRoles.includes(slot.requirement.role.abbreviation));
   const torchbearers = teamSlots.filter((slot) => slot.requirement.role.abbreviation === "TB");
   const otherServerSlots = teamSlots.filter((slot) => slot.requirement.role.abbreviation !== "TB");
-  const unavailableAssigned = serverSlots.filter((slot) => slot.assignment && massAvailability(slot.assignment.profile, service.id, service.startsAt).unavailable).length;
+  const unavailableAssigned = serverSlots.filter((slot) => slot.assignment && assignmentUnavailable(slot.assignment.profile, service.id, service.startsAt)).length;
   const assignedClergy = clergySlots.filter((slot) => slot.assignment).length;
   const renderPosition = (slot: typeof service.slots[number]) => {
     const role = slot.requirement.role;
-    const qualified = profiles.filter((profile) => profile.qualifications.some((qualification) => qualification.roleId === role.id));
+    const qualified = role.isActive ? profiles.filter((profile) => profile.qualifications.some((qualification) => qualification.roleId === role.id)) : [];
     return <div className="slot-row mass-position-row" id={`position-${slot.id}`} key={slot.id} role="listitem">
       <div className="slot-role"><strong>{positionLabel(slot)}</strong></div>
-      <PositionAssignmentForm slotId={slot.id} positionName={positionLabel(slot)} assignedProfileId={slot.assignment?.profileId} assignedUnavailable={slot.assignment ? massAvailability(slot.assignment.profile, service.id, service.startsAt).unavailable : false} assignedProfileName={slot.assignment ? `${slot.assignment.profile.firstName} ${slot.assignment.profile.lastName}` : undefined} clergy={clergyRoles.includes(role.abbreviation)} qualificationsHref={`/admin/servers?role=${encodeURIComponent(role.id)}&service=${encodeURIComponent(service.id)}#all-servers`} servers={qualified.map((profile) => {
+      <PositionAssignmentForm slotId={slot.id} assignmentId={slot.assignment?.id} positionName={positionLabel(slot)} assignedProfileId={slot.assignment?.profileId} assignedUnavailable={slot.assignment ? assignmentUnavailable(slot.assignment.profile, service.id, service.startsAt) : false} assignedProfileName={slot.assignment ? `${slot.assignment.profile.firstName} ${slot.assignment.profile.lastName}` : undefined} clergy={clergyRoles.includes(role.abbreviation)} qualificationsHref={`/admin/servers?role=${encodeURIComponent(role.id)}&service=${encodeURIComponent(service.id)}#all-servers`} servers={qualified.map((profile) => {
         const other = service.slots.find((candidate) => candidate.id !== slot.id && candidate.assignment?.profileId === profile.id);
-        return { unavailable: massAvailability(profile, service.id, service.startsAt).unavailable, id: profile.id, name: `${profile.firstName} ${profile.lastName}`, assignedPosition: other ? { slotId: other.id, name: positionLabel(other) } : undefined };
+        return { unavailable: profile.assignments.length > 0 || assignmentUnavailable(profile, service.id, service.startsAt), id: profile.id, name: `${profile.firstName} ${profile.lastName}`, assignedPosition: other ? { slotId: other.id, name: positionLabel(other) } : undefined };
       })} />
     </div>;
   };

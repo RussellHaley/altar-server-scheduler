@@ -18,6 +18,7 @@ export default async function AdminCalendarPage({ searchParams }: { searchParams
   const rotas = await prisma.rota.findMany({
     include: {
       services: {
+        where: { cancelledAt: null },
         orderBy: { startsAt: "asc" },
         include: { template: { select: { key: true } }, slots: { select: staffingSelect } },
       },
@@ -30,6 +31,7 @@ export default async function AdminCalendarPage({ searchParams }: { searchParams
 
   const selectedDay = query.day && /^\d{4}-\d{2}-\d{2}$/.test(query.day) ? query.day : undefined;
   const services = calendarServices(activeRotas);
+  const publishedRotaIds = new Set(activeRotas.filter((rota) => rota.state === "PUBLISHED").map((rota) => rota.id));
 
   const calendarServiceIds = services.map((service) => service.id);
   const [ownRoles, ownUndos] = await Promise.all([ownCalendarRoles(session?.user?.id, calendarServiceIds), ownCalendarUndos(session?.user?.id, calendarServiceIds)]);
@@ -38,6 +40,6 @@ export default async function AdminCalendarPage({ searchParams }: { searchParams
     <header className="rota-page-heading">
       <h1>Administration calendar</h1>
     </header>
-    <RotaCalendar months={calendarMonthChoices(activeRotas, month, currentMonth)} rotaStatus={<CalendarRotaStatus rotas={calendarMonthRotas(activeRotas, month).map(({ id, name, state }) => ({ id, name, state }))} />} month={month} currentMonthHref={`/admin/calendar?month=${currentMonth}`} selectedDay={selectedDay} monthHref={(value) => `/admin/calendar?${new URLSearchParams({ month: value })}`} masses={services.map((service) => ({ ...service, ownRole: ownRoles.get(service.id), withdrawalUndo: ownUndos.get(service.id), staffing: massStaffing(service.template?.key, service.slots), href: `/admin/services/${service.id}` }))} />
+    <RotaCalendar months={calendarMonthChoices(activeRotas, month, currentMonth)} rotaStatus={<CalendarRotaStatus rotas={calendarMonthRotas(activeRotas, month).map(({ id, name, state }) => ({ id, name, state }))} />} month={month} currentMonthHref={`/admin/calendar?month=${currentMonth}`} selectedDay={selectedDay} monthHref={(value) => `/admin/calendar?${new URLSearchParams({ month: value })}`} masses={services.map((service) => ({ ...service, published: publishedRotaIds.has(service.rotaId), ownRole: ownRoles.get(service.id), withdrawalUndo: ownUndos.get(service.id), staffing: massStaffing(service.template?.key, service.slots), href: `/admin/services/${service.id}` }))} />
   </main>;
 }

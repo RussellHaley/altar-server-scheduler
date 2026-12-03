@@ -1,0 +1,7 @@
+# Upload your public SSH key through the DigitalOcean control panel first.
+ssh_key_fingerprints = ["replace-with-your-registered-public-key-fingerprint"]
+admin_cidrs          = ["203.0.113.10/32"] # Replace with your public IPv4 address.
+
+region                  = "tor1"
+size                    = "s-2vcpu-4gb"
+enable_droplet_backups = false

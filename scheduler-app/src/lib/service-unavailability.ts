@@ -21,7 +21,7 @@ export async function setServiceUnavailability(tx: Prisma.TransactionClient, act
   if (!profile) throw new Error("You can only manage availability for your own household.");
   // Serialize toggles and assignment changes against the same Mass.
   await tx.$queryRaw(Prisma.sql`SELECT id FROM "Service" WHERE id = ${serviceId} FOR UPDATE`);
-  const service = await tx.service.findFirst({ where: { id: serviceId, rota: { state: "PUBLISHED" } } });
+  const service = await tx.service.findFirst({ where: { id: serviceId, cancelledAt: null, rota: { state: "PUBLISHED" } } });
   if (!service) throw new Error("This Mass is no longer published. Refresh your schedule.");
   if (unavailable && service.startsAt < new Date()) throw new Error("This Mass has already started. Refresh your schedule.");
   const existing = await tx.serviceUnavailability.findUnique({ where: { profileId_serviceId: { profileId, serviceId } } });

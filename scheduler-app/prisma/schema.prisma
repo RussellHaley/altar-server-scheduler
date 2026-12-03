@@ -1,11 +1,9 @@
 generator client {
-  provider      = "prisma-client-js"
-  binaryTargets = ["native", "debian-openssl-3.0.x"]
+  provider = "prisma-client-js"
 }
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 enum ProfileStatus {
@@ -236,6 +234,7 @@ model Rota {
   publishedById  String?
   publishedAt    DateTime?
   services       Service[]
+  publications   RotaPublication[]
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 }
@@ -272,6 +271,7 @@ model Service {
   rotaId           String
   rota             Rota                  @relation(fields: [rotaId], references: [id], onDelete: Cascade)
   startsAt         DateTime
+  cancelledAt      DateTime?
   name             String
   description      String?
   liturgicalColor  String?
@@ -289,6 +289,35 @@ model Service {
   template         ServiceTemplate?      @relation(fields: [templateId], references: [id])
 
   @@index([startsAt])
+}
+
+model SchedulingBatch {
+  id             String   @id @default(cuid())
+  actorId        String
+  environment    String
+  operation      String
+  input          Json
+  preview        Json
+  fingerprint    String
+  createdAt      DateTime @default(now())
+  expiresAt      DateTime
+  approvedAt     DateTime?
+  appliedAt      DateTime?
+  idempotencyKey String?
+  receipt        Json?
+
+  @@unique([actorId, environment, idempotencyKey])
+  @@index([expiresAt])
+}
+
+model RotaPublication {
+  id          String   @id @default(cuid())
+  rotaId      String
+  publishedAt DateTime
+  snapshot    Json
+  rota        Rota     @relation(fields: [rotaId], references: [id], onDelete: Cascade)
+
+  @@unique([rotaId, publishedAt])
 }
 
 model PositionRequirement {

@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { PrismaClient } from "@prisma/client";
+import { createPrismaClient } from "../prisma/client";
 import { createServiceWithSlots } from "../src/lib/service-management";
 import { lastServedDates } from "../src/lib/server-history";
 import { parishDateKey } from "../src/lib/parish-time";
 
 assert.ok(new URL(process.env.DATABASE_URL ?? "").pathname.endsWith("_test"), "Use an isolated database ending in _test");
-const db = new PrismaClient();
+const db = createPrismaClient();
 async function main() {
   const template = await db.serviceTemplate.findUniqueOrThrow({ where: { key: "low-mass" } });
   const archived = await db.rota.create({ data: { name: "Archived history fixture", startDate: new Date("2026-11-01"), endDate: new Date("2026-11-30"), state: "DRAFT" } });

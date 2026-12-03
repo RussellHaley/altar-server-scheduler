@@ -23,12 +23,11 @@ import { volunteerOptions, volunteerForPosition } from "@/lib/volunteering";
 import { withdrawalOptions, withdrawAssignment, undoWithdrawal, withdrawalUndoAvailable } from "@/lib/assignment-withdrawal";
 import { z } from "zod";
 import { massAppearanceSchema } from "@/lib/mass-appearance";
-import { unpublishRotaRecord } from "@/lib/rota-publication";
+import { publishRotaRecord, unpublishRotaRecord } from "@/lib/rota-publication";
 import { confirmMassUnavailability, setServiceUnavailability } from "@/lib/service-unavailability";
 import { localInvitationLoginEnabled } from "@/lib/sign-in-configuration";
 import { cancelInvitation, completeEnrollment } from "@/lib/enrollment-management";
 import { parishDateKey } from "@/lib/parish-time";
-import { publishableRotaStates } from "@/lib/rota-state";
 import { accountNameMissing } from "@/lib/account-name";
 import { AssignmentValidationError, savePositionAssignment } from "@/lib/assignment-management";
 import { revalidatePath } from "next/cache";
@@ -592,19 +591,18 @@ export async function assignProfile(_: AssignmentActionState, formData: FormData
 export async function clearAssignment(_: AssignmentActionState, formData: FormData): Promise<AssignmentActionState> {
   try {
     const actorId = await requireAdmin();
-    const slotId = z.string().min(1).parse(formData.get("slotId"));
+    const { slotId, assignmentId, profileId } = z.object({ slotId: z.string().min(1), assignmentId: z.string().min(1), profileId: z.string().min(1) }).parse(Object.fromEntries(formData));
     const cleared = await prisma.$transaction(async (tx) => {
       const position = await tx.positionSlot.findUnique({ where: { id: slotId }, select: { serviceId: true } });
-      if (!position) return null;
+      if (!position) throw new AssignmentValidationError("This position no longer exists. Refresh the Mass to see the current positions.");
       await tx.$queryRaw(Prisma.sql`SELECT id FROM "Service" WHERE id = ${position.serviceId} FOR UPDATE`);
       const slot = await tx.positionSlot.findUniqueOrThrow({ where: { id: slotId }, include: { assignment: true } });
-      if (!slot.assignment) return { serviceId: slot.serviceId, profileId: undefined };
+      if (slot.assignment?.id !== assignmentId || slot.assignment.profileId !== profileId) throw new AssignmentValidationError("This assignment has changed. Review the current assignment before removing it.", slot.serviceId);
       await tx.assignment.delete({ where: { id: slot.assignment.id } });
       await tx.positionSlot.update({ where: { id: slot.id }, data: { state: slot.state === "CANCELLED" ? "CANCELLED" : "OPEN" } });
-      await tx.auditEvent.create({ data: { actorId, entityType: "Assignment", entityId: slot.assignment.id, action: "delete", summary: "Cleared server assignment from position slot" } });
+      await tx.auditEvent.create({ data: { actorId, entityType: "Assignment", entityId: slot.assignment.id, action: "delete", summary: "Cleared server assignment from position slot", metadata: { serviceId: slot.serviceId, slotId, profileId: slot.assignment.profileId } } });
       return { serviceId: slot.serviceId, profileId: slot.assignment.profileId };
     });
-    if (!cleared) return { success: true, message: "This position is already clear." };
     refreshAssignments(cleared.serviceId, cleared.profileId);
     return { success: true, message: "Assignment cleared." };
   } catch (error) { return { success: false, message: assignmentError(error) }; }
@@ -614,16 +612,7 @@ export async function publishRota(_: { success: boolean; message: string }, form
   try {
     const actorId = await requireAdmin();
     const rotaId = z.string().min(1).parse(formData.get("rotaId"));
-    await prisma.$transaction(async (tx) => {
-      const changed = await tx.rota.updateMany({ where: { id: rotaId, state: { in: [...publishableRotaStates] } }, data: { state: "PUBLISHED", publishedById: actorId, publishedAt: new Date() } });
-      if (changed.count) {
-        await tx.auditEvent.create({ data: { actorId, entityType: "Rota", entityId: rotaId, action: "publish", summary: "Published rota for the parish" } });
-      } else {
-        const rota = await tx.rota.findUnique({ where: { id: rotaId } });
-        if (!rota) throw new Error("This rota no longer exists. Refresh the page.");
-        if (rota.state !== "PUBLISHED") throw new Error("This rota is closed and cannot be published.");
-      }
-    });
+    await prisma.$transaction((tx) => publishRotaRecord(tx, actorId, rotaId));
     for (const path of ["/", "/account", "/account/settings", "/admin/rota", "/admin/calendar", `/admin/rota/${rotaId}`]) revalidatePath(path);
     return { success: true, message: "Rota published. It is now visible to the parish." };
   } catch (error) { return { success: false, message: scheduleError(error) }; }

@@ -1,0 +1,237 @@
+# DigitalOcean trial deployment
+
+## Trial over the Droplet's IP address
+
+For a scheduler-only trial, create an Ubuntu 24.04 x64 Droplet in Toronto with
+your SSH key and no DigitalOcean Cloud Firewall attached. Existing
+`infra/digitalocean-droplet/cloud-init.yaml` can install Docker and Compose
+through the Droplet's user data. Wait for `cloud-init status --wait` over SSH.
+
+The trial uses a separate database volume and serves HTTP on port 80. Use
+synthetic data and a disposable passcode. Sign-in is backed by a read-only JSON
+file containing passcode digests. PostgreSQL is reachable only inside Docker.
+
+From the repository root, build the image and its SBOM, then transfer the image
+directly to the Droplet. Install Docker and Syft on the build machine. Set
+`trial_droplet_ip` to the Droplet's public IPv4 address first.
+
+```bash
+bash deployment/scripts/build-release.sh sjhn-scheduler-trial:local \
+  deployment/artifacts/sjhn-scheduler-trial.cdx.json && \
+  docker save sjhn-scheduler-trial:local | gzip | ssh "root@$trial_droplet_ip" 'gunzip | docker load'
+scp deployment/compose.trial.yaml "root@$trial_droplet_ip:/opt/sjhn-scheduler/"
+```
+
+On the Droplet, set `trial_droplet_ip` again and provision fresh trial secrets.
+Keep this terminal's passcode for signing in as `admin@example.test`.
+
+```bash
+cd /opt/sjhn-scheduler
+umask 077
+mkdir -p -m 0700 .trial-auth
+trial_passcode=$(openssl rand -hex 32)
+trial_digest=$(printf '%s' "$trial_passcode" | sha256sum | cut -d ' ' -f 1)
+printf '{"admin@example.test":"%s"}\n' "$trial_digest" > .trial-auth/accounts.json
+chmod 0444 .trial-auth/accounts.json
+cat > .env.trial <<EOF
+TRIAL_PUBLIC_URL=http://$trial_droplet_ip
+TRIAL_DB_PASSWORD=$(openssl rand -hex 32)
+TRIAL_AUTH_SECRET=$(openssl rand -hex 32)
+EOF
+docker compose --env-file .env.trial -f compose.trial.yaml up -d --wait
+docker compose --env-file .env.trial -f compose.trial.yaml exec app ./node_modules/.bin/tsx prisma/seed.ts
+printf 'Trial passcode: %s\n' "$trial_passcode"
+unset trial_passcode trial_digest
+```
+
+Open `http://DROPLET_IP/signin`. Keep the same `TRIAL_DB_PASSWORD` across
+restarts. To rotate the trial passcode and invalidate existing sessions, update
+the digest and `TRIAL_AUTH_SECRET` and recreate the app container.
+
+## Trial with a public hostname and Google sign-in
+
+Prepared configuration only: no resources have been created. The initial target
+is one 4 GB Ubuntu 24.04 LTS Droplet in Toronto. Its base plan is currently about
+USD 24/month, excluding provider backups, off-server backup storage, tax and domain
+costs. Confirm the current quote before applying Terraform. This is a single
+server, without automatic failover. A stopped Droplet continues to incur charges.
+
+`sjhn.ca` registration and DNS hosting remain at Coolcom. The scheduler hostname
+is `rota.sjhn.ca`. Purchasing a mailbox or moving nameservers is unnecessary.
+This deployment is portable to a dedicated Linux PC later.
+
+## 1. Review and provision infrastructure
+
+Finish repairing the development VM before installing Terraform. No `doctl` is
+required. Upload an SSH public key in DigitalOcean's control panel; keep the
+private key on your own computer. Enable account MFA and billing alerts.
+
+From the repository root, once Terraform is available:
+
+```bash
+cd infra/digitalocean-droplet
+cp terraform.tfvars.example terraform.tfvars
+```
+
+Edit the key fingerprint and your actual public IPv4 CIDR (`address/32`). The
+example address cannot be used to connect. Keep SSH restricted to operator IPs;
+update the firewall through Terraform if your home IP changes. Ports 80 and 443
+are public, while 3000 and 5432 have no public rules or container bindings.
+
+Supply `DIGITALOCEAN_TOKEN` through a secure environment or credential manager,
+not a tracked file, command-line argument, chat message or cloud-init. Use a
+scoped token with only the permissions necessary to manage these resources.
+
+```bash
+terraform init
+terraform fmt -check
+terraform validate
+terraform plan -out=trial.tfplan
+```
+
+Review the plan, server size, region, costs and firewall before the separately
+authorized `terraform apply trial.tfplan`. Recreate the plan if configuration
+changes. Local state/plans are ignored by Git but still sensitive: restrict their
+permissions and store a secure backup. Commit `.terraform.lock.hcl` once reviewed.
+Do not apply the older `infra/digitalocean/` configuration at the same time.
+
+Cloud-init installs Docker/Compose from Ubuntu's repositories and configures
+key-only SSH. It contains no application secrets and starts no scheduler. After
+provisioning, connect using the Terraform output and wait for:
+
+```bash
+cloud-init status --wait
+docker compose version
+```
+
+Review cloud-init failures before proceeding. The initial operator is root over
+restricted, key-only SSH; app processes run as the image's unprivileged app user.
+
+## 2. Build a deliberate production release
+
+Build on the development or CI machine with Docker and Syft. Choose a registry
+and a unique release tag, and authenticate to the registry without putting
+tokens in Git.
+
+```bash
+bash deployment/scripts/build-release.sh ghcr.io/YOUR-OWNER/sjhn-scheduler:RELEASE \
+  deployment/artifacts/sjhn-scheduler-RELEASE.cdx.json && \
+  docker push ghcr.io/YOUR-OWNER/sjhn-scheduler:RELEASE
+```
+
+The script builds the Linux/amd64 runner image and inventories it directly by
+its Docker image ID. Keep the CycloneDX 1.6 JSON file with the release, and
+record the registry manifest digest after the push for deployment using
+`registry/image@sha256:...`. To scan the resulting SBOM, run
+`grype sbom:deployment/artifacts/sjhn-scheduler-RELEASE.cdx.json`.
+
+## 3. Configure the server, DNS and authentication
+
+Copy the contents of `deployment/` to `/opt/sjhn-scheduler/` on the Droplet, keeping
+the `scripts/` directory. Create `.env.production` from the example on the server,
+with permissions 0600. The containing directory should be 0700. Never copy your
+development `.env` or publish secrets in Terraform state/user-data.
+
+Generate POSTGRES_PASSWORD and AUTH_SECRET independently using `openssl rand -hex 32`.
+Use a hexadecimal database password so the connection URI needs no URL escaping.
+Keep that password unchanged after initialization; changing the environment alone
+does not change a password in an existing PostgreSQL volume. Set a real image digest,
+Google credentials, bootstrap administrator email and existing certificate-contact
+email. For a private image, authenticate the server to the registry with a read-only
+pull token stored in a protected Docker credential store.
+
+In Coolcom DNS create an A record for `rota` pointing to the Terraform IPv4 output
+(TTL 300 during setup). Leave other domain/mail records alone. Do not add an AAAA
+record: this trial does not configure IPv6. Check public DNS before starting Caddy.
+
+Create/configure a Google OAuth Web application client with:
+
+- Origin: `https://rota.sjhn.ca`
+- Redirect URI: `https://rota.sjhn.ca/api/auth/callback/google`
+- Intended Google test users/audience and consent-screen configuration.
+
+Local Preview is explicitly disabled. Google authentication is required; parish
+access remains invitation-gated. ADMIN_EMAILS bootstraps the named administrator
+on first successful Google sign-in. Domain email service is not required. Keep
+invitations manual for the trial; outbound notification email is a later task.
+
+Run from `/opt/sjhn-scheduler` on the server:
+
+```bash
+docker compose --env-file .env.production -f compose.production.yaml config --quiet
+docker compose --env-file .env.production -f compose.production.yaml pull
+docker compose --env-file .env.production -f compose.production.yaml up -d
+docker compose --env-file .env.production -f compose.production.yaml ps
+docker compose --env-file .env.production -f compose.production.yaml logs --tail=100 app proxy
+curl --fail https://rota.sjhn.ca/api/health
+```
+
+Caddy obtains/renews certificates and redirects HTTP to HTTPS after DNS resolves
+and ports 80/443 are reachable. The app startup applies Prisma migrations. A healthy
+health endpoint proves HTTP availability, not database access; test sign-in and
+the administration Mass list as well. Do not print expanded Compose configuration
+into public logs: it contains secrets.
+
+## 4. Initialize the independent trial database
+
+Load starter roles/templates once (safe to repeat):
+
+```bash
+docker compose --env-file .env.production -f compose.production.yaml exec app ./node_modules/.bin/tsx prisma/seed.ts
+```
+
+Sign in as the administrator. Use Administration → Rotas & Masses → Import Calendar
+to review/import `schedule-sjhn-pdf-2026-2027.json` from the shared folder. Expected:
+427 Masses in 13 unpublished monthly rotas, 29 November 2026–27 November 2027.
+Import into this new trial database; do not point production at the development DB.
+Validate roles, parish-local dates/times, administration access and ordinary-user
+invitation acceptance before publishing any rotas. Do not use real child/profile
+data until backup/restore and public-access checks have passed.
+
+## 5. Back up and prove recovery before parish use
+
+`bash scripts/backup.sh` creates a PostgreSQL custom-format dump in `backups/` with
+private permissions and atomic completion. It never deletes earlier backups.
+The dump includes accounts and personal data; encrypt/protect off-server copies.
+
+To schedule a daily local dump on the Droplet:
+
+```bash
+install -m 0644 backup.service /etc/systemd/system/sjhn-scheduler-backup.service
+install -m 0644 backup.timer /etc/systemd/system/sjhn-scheduler-backup.timer
+systemctl daemon-reload
+systemctl enable --now sjhn-scheduler-backup.timer
+systemctl start sjhn-scheduler-backup.service
+journalctl -u sjhn-scheduler-backup.service --no-pager -n 20
+```
+
+Before public launch, choose and configure off-server storage/credentials, automated
+copying, retention and failure alerts. The supplied timer only creates local dumps;
+it is not yet a complete backup solution. Monitor disk use until retention exists.
+Optional provider backups cost extra and do not replace database dumps.
+
+Verify a dump can be listed with `pg_restore --list` and restore it into a separate
+disposable PostgreSQL 17 database with `pg_restore --exit-on-error --no-owner --no-acl`.
+Compare Mass/rota/account counts and test the application against the restored DB
+in an isolated environment. Do not rehearse restores against the live database.
+Record the actual recovery steps and timing before accepting real parish data.
+
+## 6. Releases, rollback and ending the trial
+
+Back up and copy the dump off-server before releases. Review migrations, record the
+old image digest, set the new digest in `.env.production`, pull and run `up -d`,
+then verify health, sign-in and scheduling pages. Keep application/account errors
+visible and monitor failures. An image rollback alone cannot undo a migration;
+incompatible schema changes require the reviewed database recovery procedure.
+Update proxy/database patch images deliberately, with backups and checks.
+
+Never use `docker compose down -v` on the live stack. Volumes survive ordinary
+container replacement but are on this Droplet's disk. Terraform's `prevent_destroy`
+blocks planned server replacement/deletion, not disk failure, console deletion or
+account loss. To end the experiment, first verify off-server backups, deliberately
+remove the guard, review a destroy plan, delete resources and remove/update DNS.
+
+Pending decisions: registry, operator SSH IP/key, Google OAuth setup, off-server
+backup destination/retention, monitoring recipient and whether the trial will
+become the parish production service. No cloud credentials or resources are needed
+to review these files.

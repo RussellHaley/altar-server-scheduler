@@ -1,0 +1,62 @@
+name: sjhn-scheduler-trial
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: scheduler
+      POSTGRES_USER: scheduler
+      POSTGRES_PASSWORD: ${TRIAL_DB_PASSWORD:?Set a random hexadecimal database password}
+    volumes:
+      - trial-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U scheduler -d scheduler"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [database]
+
+  app:
+    image: ${TRIAL_IMAGE:-sjhn-scheduler-trial:local}
+    restart: unless-stopped
+    init: true
+    environment:
+      APP_ENV: trial
+      NODE_ENV: production
+      AUTH_SECRET: ${TRIAL_AUTH_SECRET:?Set a random trial session secret}
+      AUTH_URL: ${TRIAL_PUBLIC_URL:?Set the trial URL, for example http://DROPLET_IP}
+      AUTH_TRIAL_ACCOUNTS_FILE: /run/trial-accounts.json
+      SCHEDULER_MCP_AUTH: ${SCHEDULER_MCP_AUTH:-}
+      SCHEDULER_MCP_ORIGIN: ${SCHEDULER_MCP_ORIGIN:-}
+      ADMIN_EMAILS: admin@example.test
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
+      DATABASE_URL: postgresql://scheduler:${TRIAL_DB_PASSWORD:?Set a random hexadecimal database password}@db:5432/scheduler?schema=public
+    volumes:
+      - type: bind
+        source: ${TRIAL_ACCOUNTS_FILE:-./.trial-auth/accounts.json}
+        target: /run/trial-accounts.json
+        read_only: true
+        bind:
+          create_host_path: false
+    ports:
+      - "${TRIAL_BIND_ADDRESS:-0.0.0.0}:${TRIAL_PORT:-80}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks: [database, web]
+
+networks:
+  database:
+    internal: true
+  web:
+
+volumes:
+  trial-postgres:

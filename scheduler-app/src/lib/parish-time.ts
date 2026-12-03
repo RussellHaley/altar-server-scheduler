@@ -13,6 +13,8 @@ export function parishDateKey(date: Date) {
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 export function massDate(date: Date) { return massDateFormat.format(date); }
+const parishClock = new Intl.DateTimeFormat("en-GB", { timeZone: parishTimeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+export function parishTimeKey(date: Date) { return parishClock.format(date); }
 export function massTime(date: Date) { return massTimeFormat.format(date); }
 export function parishShortDate(date: Date) { return parishShortDateFormat.format(date); }
 // Availability overrides are calendar dates stored at UTC midnight, not service instants.

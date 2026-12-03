@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { PrismaClient } from "@prisma/client";
+import { createPrismaClient } from "../prisma/client";
 import { ensureStarterConfiguration } from "../prisma/starter-configuration";
 import { changeTorchbearerPair } from "../src/lib/torchbearer-pairs";
 import { createServiceWithSlots, updateServiceDetails } from "../src/lib/service-management";
@@ -10,7 +10,7 @@ import { volunteerOptions } from "../src/lib/volunteering";
 import { withdrawalUndoAvailable } from "../src/lib/assignment-withdrawal";
 
 assert.ok(new URL(process.env.DATABASE_URL ?? "").pathname.endsWith("_test"), "Use an isolated database ending in _test");
-const db = new PrismaClient(), prefix = `torch-pair-test-${randomUUID()}-`, actor = prefix + "actor", rotaId = prefix + "rota";
+const db = createPrismaClient(), prefix = `torch-pair-test-${randomUUID()}-`, actor = prefix + "actor", rotaId = prefix + "rota";
 async function main() {
   try {
     await ensureStarterConfiguration(db);

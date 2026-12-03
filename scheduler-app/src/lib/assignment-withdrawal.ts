@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { AssignmentValidationError, savePositionAssignment } from "./assignment-management";
-import { massAvailability, massAvailabilityInclude } from "./mass-availability";
+import { assignmentUnavailable, massAvailabilityInclude } from "./mass-availability";
 import { massDate, massTime } from "./parish-time";
 import { positionLabel } from "./role-label";
 import { profileDisplayName } from "./household";
@@ -11,15 +11,15 @@ export async function withdrawalOptions(db: Prisma.TransactionClient, accountId:
   const profile: Prisma.ServerProfileWhereInput = householdProfileId
     ? { id: householdProfileId, OR: [{ accountId, kind: "ADULT" }, { managerId: accountId, kind: "MINOR" }] }
     : { accountId, kind: "ADULT" };
-  const assignment = await db.assignment.findFirst({ where: { profile, slot: { serviceId, state: "ASSIGNED", service: { rota: { state: "PUBLISHED" } } } }, include: { slot: { include: { service: true, requirement: { include: { role: true } } } } } });
+  const assignment = await db.assignment.findFirst({ where: { profile, slot: { serviceId, state: "ASSIGNED", service: { cancelledAt: null, rota: { state: "PUBLISHED" } } } }, include: { slot: { include: { service: true, requirement: { include: { role: true } } } } } });
   if (!assignment) return { message: "You are no longer assigned to this published Mass. Refresh your calendar." };
   if (assignment.slot.service.startsAt <= new Date()) return { message: "This Mass has already started. Contact the scheduler to correct an assignment." };
   const candidates = await db.serverProfile.findMany({
-    where: { id: { not: assignment.profileId }, status: "ACTIVE", qualifications: { some: { roleId: assignment.slot.requirement.roleId, role: { isActive: true } } }, assignments: { none: { slot: { serviceId } } } },
+    where: { id: { not: assignment.profileId }, status: "ACTIVE", qualifications: { some: { roleId: assignment.slot.requirement.roleId, role: { isActive: true } } }, assignments: { none: { slot: { state: "ASSIGNED", service: { startsAt: assignment.slot.service.startsAt, cancelledAt: null, rota: { state: { notIn: ["CANCELLED", "REPLACED"] } } } } } } },
     include: massAvailabilityInclude(serviceId), orderBy: [{ firstName: "asc" }, { lastName: "asc" }, { id: "asc" }],
   });
-  const replacements = candidates.filter((profile) => !massAvailability(profile, serviceId, assignment.slot.service.startsAt).unavailable).map((profile) => ({ id: profile.id, name: profileDisplayName(profile) }));
-  return { message: "Remove your assignment for this Mass. If someone has agreed to cover your role, you can assign them as your replacement.", name: assignment.slot.service.name, when: `${massDate(assignment.slot.service.startsAt)} · ${massTime(assignment.slot.service.startsAt)}`, role: positionLabel(assignment.slot), assignmentId: assignment.id, replacements };
+  const replacements = candidates.filter((profile) => !assignmentUnavailable(profile, serviceId, assignment.slot.service.startsAt)).map((profile) => ({ id: profile.id, name: profileDisplayName(profile) }));
+  return { message: "Are you sure you want to remove your assignment for this Mass? If someone has agreed to cover your role, you can assign them as your replacement.", name: assignment.slot.service.name, when: `${massDate(assignment.slot.service.startsAt)} · ${massTime(assignment.slot.service.startsAt)}`, role: positionLabel(assignment.slot), assignmentId: assignment.id, replacements };
 }
 
 export async function withdrawAssignment(tx: Prisma.TransactionClient, accountId: string, serviceId: string, assignmentId: string, replacement: { profileId?: string; agreed?: boolean } = {}) {
@@ -44,7 +44,7 @@ export async function withdrawAssignment(tx: Prisma.TransactionClient, accountId
 
 export async function withdrawalUndoAvailable(db: Prisma.TransactionClient, accountId: string | undefined, withdrawalId: string) {
   if (!accountId) return false;
-  return Boolean(await db.assignmentWithdrawal.findFirst({ where: { id: withdrawalId, closedAt: null, profile: { accountId, kind: "ADULT" }, slot: { state: "OPEN", assignment: null, service: { startsAt: { gt: new Date() }, rota: { state: "PUBLISHED" } } } }, select: { id: true } }));
+  return Boolean(await db.assignmentWithdrawal.findFirst({ where: { id: withdrawalId, closedAt: null, profile: { accountId, kind: "ADULT" }, slot: { state: "OPEN", assignment: null, service: { cancelledAt: null, startsAt: { gt: new Date() }, rota: { state: "PUBLISHED" } } } }, select: { id: true } }));
 }
 
 export async function undoWithdrawal(tx: Prisma.TransactionClient, accountId: string, withdrawalId: string) {

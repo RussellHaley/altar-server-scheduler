@@ -1,0 +1,10 @@
+[Unit]
+Description=SJHN scheduler PostgreSQL backup
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/sjhn-scheduler
+ExecStart=/bin/bash /opt/sjhn-scheduler/scripts/backup.sh
+UMask=0077

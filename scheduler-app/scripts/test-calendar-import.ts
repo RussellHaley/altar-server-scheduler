@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { PrismaClient } from "@prisma/client";
+import { createPrismaClient } from "../prisma/client";
 import { ensureStarterConfiguration } from "../prisma/starter-configuration";
 import { buildCalendarImportPlan, importCalendar } from "../src/lib/calendar-import";
 import { createServiceWithSlots } from "../src/lib/service-management";
 import { savePositionAssignment } from "../src/lib/assignment-management";
 
 assert.ok(new URL(process.env.DATABASE_URL ?? "").pathname.endsWith("_test"), "Use an isolated database ending in _test");
-const db = new PrismaClient(), prefix = `calendar-${randomUUID()}`, actor = `${prefix}-actor`, profileId = `${prefix}-server`;
+const db = createPrismaClient(), prefix = `calendar-${randomUUID()}`, actor = `${prefix}-actor`, profileId = `${prefix}-server`;
 const year = new Date().getUTCFullYear() + 2;
 function fixture(id = prefix) {
   const service = (date: string, time: string) => ({ id: `${id}:${date}`, date, weekday: "Sunday", local_time: time, local_datetime: `${date}T${time}:00`, time_zone: "America/Vancouver", title: "Low Mass", form: "low-mass", template_key: "low-mass", liturgical_title: "Test observance", colour: "violet", cotta_style: "plain", source_rule: "test", source_schedule: id, applied_overrides: [], notes: ["Preserve source notes"] });

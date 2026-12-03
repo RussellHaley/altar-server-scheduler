@@ -10,3 +10,7 @@ export function googleSignInConfigured(environment: Environment = process.env) {
 export function localInvitationLoginEnabled(environment: Environment = process.env) {
   return environment.APP_ENV === "local" && environment.NODE_ENV !== "production" && environment.AUTH_DEV_MODE === "true";
 }
+
+export function trialSignInEnabled(environment: Environment = process.env) {
+  return environment.APP_ENV === "trial" && Boolean(environment.AUTH_TRIAL_ACCOUNTS_FILE);
+}

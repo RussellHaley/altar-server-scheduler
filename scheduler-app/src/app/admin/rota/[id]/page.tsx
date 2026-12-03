@@ -24,6 +24,7 @@ export default async function RotaServicesPage({ params }: { params: Promise<{ i
     prisma.serviceTemplate.findMany({ where: { isActive: true, requirements: { some: {} } }, orderBy: { name: "asc" } }),
   ]);
   if (!rota) notFound();
+  const activeMasses = rota.services.filter((mass) => !mass.cancelledAt);
   const min = utcDateKey(rota.startDate), max = utcDateKey(rota.endDate);
   const today = parishDateKey(new Date());
   const noticeId = `rota-${rota.id}-notices`;
@@ -35,14 +36,14 @@ export default async function RotaServicesPage({ params }: { params: Promise<{ i
   return <main className="shell monthly-page">
     <p><a href="/admin/rota">← Rota administration</a></p>
     <header className="rota-service-heading">
-      <div><h1><CalendarLink href={`/admin/calendar?rota=${rota.id}`} className="rota-title-calendar-link" help={`View ${rota.name} in the calendar`}>{rota.name}</CalendarLink></h1><div className="rota-heading-meta"><span>{rota.services.length} Masses</span></div></div>
+      <div><h1><CalendarLink href={`/admin/calendar?rota=${rota.id}`} className="rota-title-calendar-link" help={`View ${rota.name} in the calendar`}>{rota.name}</CalendarLink></h1><div className="rota-heading-meta"><span>{activeMasses.length} Masses</span></div></div>
       <div className="rota-review-actions">
         {canEditRota(rota.state) && <AddMassDialog noticeId={noticeId} today={today} templates={templates} rotas={[{ id: rota.id, name: rota.name, min, max, published: rota.state === "PUBLISHED", configuration }]} />}
-        <RotaPublicationControl rotaId={rota.id} rotaName={rota.name} massCount={rota.services.length} unfilled={rota.services.reduce((total, service) => total + massStaffing(service.template?.key, service.slots).missing, 0)} publishedAt={rota.publishedAt?.toISOString() ?? ""} state={rota.state} />
+        <RotaPublicationControl rotaId={rota.id} rotaName={rota.name} massCount={activeMasses.length} unfilled={activeMasses.reduce((total, service) => total + massStaffing(service.template?.key, service.slots).missing, 0)} publishedAt={rota.publishedAt?.toISOString() ?? ""} state={rota.state} />
       </div>
     </header>
     <PageNotices id={noticeId} />
     {configuration && <p><a href={`/admin/rota/${rota.id}/configuration`}>Download saved monthly configuration (JSON)</a></p>}
-    <MonthServiceEditor rotaId={rota.id} templates={templates} min={min} max={max} published={rota.state === "PUBLISHED"} deleteAction={canDeleteRota(rota.state) ? <DeleteRotaButton rotaId={rota.id} rotaName={rota.name} massCount={rota.services.length} assignmentCount={rota.services.reduce((total, mass) => total + mass.slots.filter((slot) => slot.assignment).length, 0)} updatedAt={rota.updatedAt.toISOString()} published={rota.state === "PUBLISHED"} /> : undefined} initial={rota.services.map((service) => ({ id: service.id, name: service.name, date: parishDateKey(service.startsAt), time: serviceTimeValue(service.startsAt), templateId: service.templateId ?? "", liturgicalColor: service.liturgicalColor, cottaStyle: service.cottaStyle, staffingSlots: service.slots, hasAssignments: service.slots.some((slot) => slot.assignment), templateChoices: patternChoices(service.sourceMetadata) }))} />
+    <MonthServiceEditor rotaId={rota.id} templates={templates} min={min} max={max} published={rota.state === "PUBLISHED"} deleteAction={canDeleteRota(rota.state) ? <DeleteRotaButton rotaId={rota.id} rotaName={rota.name} massCount={rota.services.length} assignmentCount={rota.services.reduce((total, mass) => total + mass.slots.filter((slot) => slot.assignment).length, 0)} updatedAt={rota.updatedAt.toISOString()} published={rota.state === "PUBLISHED"} /> : undefined} initial={activeMasses.map((service) => ({ id: service.id, name: service.name, date: parishDateKey(service.startsAt), time: serviceTimeValue(service.startsAt), templateId: service.templateId ?? "", liturgicalColor: service.liturgicalColor, cottaStyle: service.cottaStyle, staffingSlots: service.slots, hasAssignments: service.slots.some((slot) => slot.assignment), templateChoices: patternChoices(service.sourceMetadata) }))} />
   </main>;
 }
