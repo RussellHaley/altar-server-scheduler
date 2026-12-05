@@ -17,7 +17,7 @@ async function lockRota(tx: Prisma.TransactionClient, rotaId: string) {
   return rota;
 }
 
-async function lockMass(tx: Prisma.TransactionClient, serviceId: string) {
+export async function lockMass(tx: Prisma.TransactionClient, serviceId: string) {
   const service = await tx.service.findUniqueOrThrow({ where: { id: serviceId }, select: { rotaId: true } });
   await lockRota(tx, service.rotaId);
   await tx.$queryRaw`SELECT id FROM "Service" WHERE id = ${serviceId} FOR UPDATE`;

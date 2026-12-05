@@ -13,6 +13,7 @@ import { auth } from "@/auth";
 export const metadata: Metadata = {
   title: "Guild of Saint Stephen · Altar Server Scheduler",
   description: "Altar server rota management",
+  icons: { icon: { url: "/favicon.ico?v=guild-medal", type: "image/x-icon", sizes: "16x16 32x32 48x48" } },
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
