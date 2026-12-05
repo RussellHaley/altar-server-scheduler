@@ -29,3 +29,14 @@ export async function savePositionAssignment(tx: Prisma.TransactionClient, slotI
   await tx.assignmentWithdrawal.updateMany({ where: { slotId: slot.id, closedAt: null }, data: { closedAt: new Date() } });
   return { assignment, slotHadAssignment: Boolean(slot.assignment), previousProfileId: slot.assignment?.profileId, serviceId: slot.serviceId };
 }
+
+export async function clearPositionAssignment(tx: Prisma.TransactionClient, slotId: string, actorId: string) {
+  const assignment = await tx.assignment.findUnique({ where: { slotId } });
+  if (!assignment) return;
+  await tx.assignment.delete({ where: { id: assignment.id } });
+  await tx.positionSlot.update({ where: { id: slotId }, data: { state: "OPEN" } });
+  await tx.auditEvent.create({ data: {
+    actorId, entityType: "Assignment", entityId: assignment.id, action: "delete",
+    summary: "Cleared server assignment from position slot",
+  } });
+}
