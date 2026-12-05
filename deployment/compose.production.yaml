@@ -31,6 +31,11 @@ services:
       ADMIN_EMAILS: ${ADMIN_EMAILS:?Set the bootstrap administrator email}
       AUTH_URL: https://${SCHEDULER_HOSTNAME:?Set the scheduler hostname}
       AUTH_TRUST_HOST: "true"
+      SCHEDULER_MCP_AUTH: ${SCHEDULER_MCP_AUTH:-}
+      SCHEDULER_MCP_ORIGIN: ${SCHEDULER_MCP_ORIGIN:-}
+      SCHEDULER_MCP_ISSUER: ${SCHEDULER_MCP_ISSUER:-}
+      SCHEDULER_MCP_JWKS_URL: ${SCHEDULER_MCP_JWKS_URL:-}
+      SCHEDULER_MCP_SUBJECTS: ${SCHEDULER_MCP_SUBJECTS:-}
       HOSTNAME: 0.0.0.0
       PORT: "3000"
       DATABASE_URL: postgresql://scheduler:${POSTGRES_PASSWORD:?Set database password}@db:5432/scheduler?schema=public

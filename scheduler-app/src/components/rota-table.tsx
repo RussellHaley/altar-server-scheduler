@@ -25,7 +25,7 @@ export function RotaTable({ rows, label, direction = "ascending", emptyMessage }
         <th scope="row" className="admin-table-name rota-table-name"><LoadingLink href={`/admin/rota/${row.id}`} className="admin-table-name-link rota-table-name-link" pendingLabel="Opening Rota…">{row.name}</LoadingLink></th>
         <td className="rota-table-dates"><CalendarLink href={`/admin/calendar?rota=${row.id}`} help={`View the calendar for ${row.name}`}>{row.dates}</CalendarLink></td>
         <td className="rota-table-publication"><RotaPublicationControl rotaId={row.id} rotaName={row.name} massCount={row.massCount} unfilled={row.unfilled} publishedAt={row.publishedAt} state={row.state} /></td>
-        <td className="rota-table-actions-cell"><div className="rota-table-actions">{canDeleteRota(row.state) && <DeleteRotaButton rotaId={row.id} rotaName={row.name} massCount={row.massCount} assignmentCount={row.assignmentCount} updatedAt={row.updatedAt} published={row.state === "PUBLISHED"} iconOnly />}</div></td>
+        <td className="rota-table-actions-cell"><div className="rota-table-actions">{canDeleteRota(row.state) && <DeleteRotaButton rotaId={row.id} rotaName={row.name} massCount={row.deletionMassCount} assignmentCount={row.assignmentCount} updatedAt={row.updatedAt} published={row.state === "PUBLISHED"} iconOnly />}</div></td>
       </tr>)}{!sorted.length && <tr><td colSpan={4} className="list-search-empty">{emptyMessage}</td></tr>}</AnimatedTableBody>
   </AdminTable>;
 }

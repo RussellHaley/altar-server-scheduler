@@ -178,6 +178,8 @@ The endpoint is `/mcp`. It supports the 2026-07-28 protocol and stateless 2025-e
 
 In OAuth mode, the client acquires a signed access token from the configured issuer. `scheduler:read` enables reads and `scheduler:write` additionally enables batch preparation and apply. The scheduler checks that the mapped account is still an administrator on each request. OAuth metadata is available at `/.well-known/oauth-protected-resource/mcp`. An existing scheduler sign-in is used on the linked review page. Use separate authorization and account mappings for trial and production. Local development can use loopback HTTP. Remote endpoints require HTTPS.
 
+For a Compose deployment, set the four variables in the environment file passed to Compose. Leave `SCHEDULER_MCP_AUTH` unset or set it to `oauth`. Leave `SCHEDULER_MCP_ORIGIN` blank to keep the endpoint disabled.
+
 ### Trial password file
 
 Set `SCHEDULER_MCP_AUTH=trial-file` and `SCHEDULER_MCP_ORIGIN` on the trial app to reuse the existing `AUTH_TRIAL_ACCOUNTS_FILE`. The client sends an HTTP Basic Authorization header with the existing trial email and passcode. The scheduler verifies the passcode against the saved digest and resolves the email to an existing administrator. That account can read and prepare batches, and the scheduler review page still controls approval.

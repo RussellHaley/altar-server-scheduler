@@ -5,7 +5,7 @@ import { assignmentEligibility, savePositionAssignment } from "../assignment-man
 import { profileDisplayName } from "../household";
 import { parishDateKey } from "../parish-time";
 import { assignmentChanges, fill, rotaImport } from "./input";
-import { bookingConflict, loadMasses, loadProfiles, massSummary, ordinarySlot, rangeInstants, slotSummary } from "./schedule";
+import { bookingConflict, loadMasses, loadProfiles, massSummary, ordinarySlot, rangeInstants, slotSummary, staffingSummary } from "./schedule";
 import { issue, plan, result, type Row } from "./plan-types";
 import { proposeAssignments, type OpenPosition } from "./solver";
 
@@ -25,7 +25,7 @@ export async function generateFill(db: Prisma.TransactionClient, scope: z.infer<
   for (const mass of masses) {
     if (mass.startsAt <= now) continue;
     const day = parishDateKey(mass.startsAt);
-    const needsMinimum = isLowMass(mass.template?.key) && !mass.slots.some((slot) => slot.state === "ASSIGNED" && slot.assignment && ordinarySlot(slot));
+    const needsMinimum = isLowMass(mass.template?.key) && !staffingSummary(mass, profiles).minimumMet;
     for (const slot of mass.slots) {
       const role = slot.requirement.role;
       const clergy = clergyRoles.includes(role.abbreviation);

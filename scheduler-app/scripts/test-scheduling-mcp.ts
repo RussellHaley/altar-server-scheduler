@@ -156,6 +156,32 @@ async function run() {
     helpsMinimum: false, clergy: false, candidates: candidates.map((profileId) => ({ profileId, workload: 0, alreadyServingThatDay: false })) });
   const matching = await proposeAssignments([fixture("1", ["A", "B"]), fixture("2", ["A", "C"]), fixture("3", ["A", "C"])]);
   assert.equal(matching.assignments.length, 3);
+
+  const minimumDate = `${year}-03-10`;
+  const minimumRota = await prisma.rota.create({ data: {
+    name: "Minimum coverage fixture", state: "GENERATED", startDate: new Date(minimumDate), endDate: new Date(minimumDate),
+  } });
+  const startsAt = serviceInstant(minimumDate, "09:30");
+  const sungForm = await prisma.serviceTemplate.findUniqueOrThrow({ where: { key: "sung-mass" } });
+  const [daily, sung] = await prisma.$transaction(async (tx) => [
+    await createServiceWithSlots(tx, { rotaId: minimumRota.id, name: "Daily fixture", startsAt, templateId: formId }),
+    await createServiceWithSlots(tx, { rotaId: minimumRota.id, name: "Sung fixture", startsAt, templateId: sungForm.id }),
+  ]);
+  const [assigned, remaining] = await prisma.positionSlot.findMany({ where: { serviceId: daily.id, requirement: { roleId: role.id } }, orderBy: { slotNumber: "asc" } });
+  const thurifer = await prisma.role.findUniqueOrThrow({ where: { abbreviation: "TH" } });
+  const thuriferSlot = await prisma.positionSlot.findFirstOrThrow({ where: { serviceId: sung.id, requirement: { roleId: thurifer.id } } });
+  const candidate = people[0];
+  const existingServer = people[2];
+  await prisma.roleQualification.create({ data: { profileId: candidate.id, roleId: thurifer.id, grantedById: actorId } });
+  await prisma.$transaction((tx) => savePositionAssignment(tx, assigned.id, existingServer.id, actorId));
+  const otherServers = await prisma.serverProfile.findMany({ where: { status: "ACTIVE", id: { not: candidate.id } }, select: { id: true } });
+  await prisma.serviceUnavailability.createMany({ data: otherServers.flatMap(({ id }) =>
+    (id === existingServer.id ? [sung] : [daily, sung]).map(({ id: serviceId }) => ({ profileId: id, serviceId, createdById: actorId })),
+  ) });
+  const minimumScope = { rotaId: minimumRota.id, from: minimumDate, to: minimumDate };
+  assert.deepEqual((await generateFill(prisma, minimumScope)).assignments.map(({ slotId }) => slotId), [thuriferSlot.id]);
+  await prisma.serviceUnavailability.create({ data: { profileId: existingServer.id, serviceId: daily.id, createdById: actorId } });
+  assert.deepEqual((await generateFill(prisma, minimumScope)).assignments.map(({ slotId }) => slotId), [remaining.id]);
   console.log("PASS: shared eligibility, solver, roster/Ordo imports, stale and idempotent apply, swaps, cancellation and publication history.");
 }
 

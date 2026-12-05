@@ -23,7 +23,7 @@ export default async function RotaAdminPage({ searchParams }: { searchParams: Pr
   const session = await auth();
   if (!session?.user?.isAdministrator) return <main className="shell"><h1>Administrator access required</h1></main>;
   const [rotas, templates, templateCount] = await Promise.all([
-    prisma.rota.findMany({ include: { services: { select: { startsAt: true, template: { select: { key: true } }, slots: { select: staffingSelect } } } }, orderBy: [{ startDate: "asc" }, { endDate: "asc" }, { id: "asc" }] }),
+    prisma.rota.findMany({ include: { services: { select: { cancelledAt: true, template: { select: { key: true } }, slots: { select: staffingSelect } } } }, orderBy: [{ startDate: "asc" }, { endDate: "asc" }, { id: "asc" }] }),
     prisma.serviceTemplate.findMany({ where: { isActive: true, requirements: { some: {} } }, orderBy: { name: "asc" } }),
     prisma.serviceTemplate.count(),
   ]);
@@ -34,16 +34,20 @@ export default async function RotaAdminPage({ searchParams }: { searchParams: Pr
   const past = active.filter((rota) => utcDateKey(rota.endDate) < today).reverse();
   const closed = rotas.filter((rota) => !canEditRota(rota.state)).reverse();
   const longDate = new Intl.DateTimeFormat("en-CA", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" });
-  const tableRows = (items: typeof rotas): RotaListRow[] => items.map((rota) => ({
-    id: rota.id, name: rota.name, state: rota.state,
-    startDate: utcDateKey(rota.startDate), endDate: utcDateKey(rota.endDate),
-    dates: `${availabilityDate(rota.startDate)} – ${availabilityDate(rota.endDate)}`,
-    searchText: [rota.name, rotaStateInfo(rota.state).label, rota.state === "PUBLISHED" ? "Published" : "Unpublished", longDate.format(rota.startDate), longDate.format(rota.endDate), utcDateKey(rota.startDate), utcDateKey(rota.endDate)].join(" "),
-    massCount: rota.services.length,
-    assignmentCount: rota.services.reduce((total, mass) => total + mass.slots.filter((slot) => slot.assignment).length, 0),
-    unfilled: rota.services.reduce((total, mass) => total + massStaffing(mass.template?.key, mass.slots).missing, 0),
-    updatedAt: rota.updatedAt.toISOString(), publishedAt: rota.publishedAt?.toISOString() ?? "",
-  }));
+  const tableRows = (items: typeof rotas): RotaListRow[] => items.map((rota) => {
+    const activeMasses = rota.services.filter((mass) => !mass.cancelledAt);
+    return {
+      id: rota.id, name: rota.name, state: rota.state,
+      startDate: utcDateKey(rota.startDate), endDate: utcDateKey(rota.endDate),
+      dates: `${availabilityDate(rota.startDate)} – ${availabilityDate(rota.endDate)}`,
+      searchText: [rota.name, rotaStateInfo(rota.state).label, rota.state === "PUBLISHED" ? "Published" : "Unpublished", longDate.format(rota.startDate), longDate.format(rota.endDate), utcDateKey(rota.startDate), utcDateKey(rota.endDate)].join(" "),
+      massCount: activeMasses.length,
+      deletionMassCount: rota.services.length,
+      assignmentCount: rota.services.reduce((total, mass) => total + mass.slots.filter((slot) => slot.assignment).length, 0),
+      unfilled: activeMasses.reduce((total, mass) => total + massStaffing(mass.template?.key, mass.slots).missing, 0),
+      updatedAt: rota.updatedAt.toISOString(), publishedAt: rota.publishedAt?.toISOString() ?? "",
+    };
+  });
   return <main className="shell rota-admin-page">
     <header className="rota-admin-page-heading"><div><h1>Rotas &amp; Masses</h1></div>
       <div className="rota-page-actions" aria-label="Rota actions"><CalendarImportDialog /><CustomRotaDialog today={today} /><AddMassDialog noticeId={noticeId} today={today} templates={templates} rotas={active.map((rota) => ({ id: rota.id, name: rota.name, min: utcDateKey(rota.startDate), max: utcDateKey(rota.endDate), published: rota.state === "PUBLISHED", configuration: readMonthlyConfiguration(rota.sourceMetadata) }))} /><LoadingLink className="serving-button add-month-button" href="/admin/rota/new-month" pendingLabel="Opening month builder…"><NavigationIcon name="plus" />Add a New Month</LoadingLink></div>

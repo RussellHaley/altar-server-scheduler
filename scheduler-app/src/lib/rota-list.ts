@@ -11,6 +11,7 @@ export type RotaListRow = {
   dates: string;
   searchText: string;
   massCount: number;
+  deletionMassCount: number;
   assignmentCount: number;
   unfilled: number;
   updatedAt: string;

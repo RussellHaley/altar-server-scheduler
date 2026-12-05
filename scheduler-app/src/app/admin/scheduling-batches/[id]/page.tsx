@@ -50,13 +50,17 @@ const reviewErrors: Record<string, string> = {
 };
 
 export default async function ReviewSchedulingBatch({ params, searchParams }: {
-  params: Promise<{ id: string }>; searchParams: Promise<{ issue?: string }>;
+  params: Promise<{ id: string }>; searchParams: Promise<{ issue?: string | string[] }>;
 }) {
   const config = mcpConfiguration();
   const session = await auth();
   if (!config || !session?.user?.id || !session.user.isAdministrator) notFound();
   const { id } = await params;
   const { issue } = await searchParams;
+  let reviewError: string | undefined;
+  if (typeof issue === "string" && issue) {
+    reviewError = Object.hasOwn(reviewErrors, issue) ? reviewErrors[issue] : "The scheduler could not complete this action. Try again.";
+  }
   const batch = await getReview({ actorId: session.user.id, environment: config.environment }, id).catch((error) => {
     if (error instanceof BatchError && error.code === "BATCH_NOT_FOUND") notFound();
     throw error;
@@ -68,6 +72,7 @@ export default async function ReviewSchedulingBatch({ params, searchParams }: {
     EXPIRED: "Expired. Create a fresh preview.", APPLIED: "Applied" }[batch.status];
   return <main className="shell">
     <header className="dashboard-heading"><h1>{titles[batch.operation] ?? "Scheduling batch"}</h1><p>{status}</p></header>
+    {reviewError && <p className="form-error" role="alert">{reviewError}</p>}
     <ReviewIssues title="Issues to resolve" issues={batch.issues} />
     <ReviewIssues title="Warnings" issues={batch.warnings} />
     <ReviewRows title="Changes" rows={batch.changes} />
