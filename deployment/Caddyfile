@@ -1,8 +1,9 @@
 {
-    email {$ACME_EMAIL}
+	email "{$ACME_EMAIL}"
+	acme_ca https://acme-v02.api.letsencrypt.org/directory
 }
 
 {$SCHEDULER_HOSTNAME} {
-    encode zstd gzip
-    reverse_proxy app:3000
+	encode zstd gzip
+	reverse_proxy app:3000
 }

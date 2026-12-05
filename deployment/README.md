@@ -1,15 +1,17 @@
 # DigitalOcean trial deployment
 
-## Trial over the Droplet's IP address
+## Trial with HTTPS and a passcode
 
 For a scheduler-only trial, create an Ubuntu 24.04 x64 Droplet in Toronto with
-your SSH key and no DigitalOcean Cloud Firewall attached. Existing
+your SSH key. Allow inbound TCP ports 80 and 443 and restrict SSH to operator IPs. Existing
 `infra/digitalocean-droplet/cloud-init.yaml` can install Docker and Compose
 through the Droplet's user data. Wait for `cloud-init status --wait` over SSH.
 
-The trial uses a separate database volume and serves HTTP on port 80. Use
-synthetic data and a disposable passcode. Sign-in is backed by a read-only JSON
-file containing passcode digests. PostgreSQL is reachable only inside Docker.
+The trial uses the same Caddy configuration as production. Point the trial
+hostname's DNS record at the Droplet before deploying. Caddy obtains and renews a
+Let's Encrypt certificate and redirects HTTP to HTTPS. Next.js and PostgreSQL
+are reachable only inside Docker. Use synthetic data and a disposable passcode.
+Sign-in uses a read-only JSON file containing passcode digests.
 
 From the repository root, build the image and its SBOM, then transfer the image
 directly to the Droplet. Install Docker and Syft on the build machine. Set
@@ -19,11 +21,14 @@ directly to the Droplet. Install Docker and Syft on the build machine. Set
 bash deployment/scripts/build-release.sh sjhn-scheduler-trial:local \
   deployment/artifacts/sjhn-scheduler-trial.cdx.json && \
   docker save sjhn-scheduler-trial:local | gzip | ssh "root@$trial_droplet_ip" 'gunzip | docker load'
-scp deployment/compose.trial.yaml "root@$trial_droplet_ip:/opt/sjhn-scheduler/"
+ssh "root@$trial_droplet_ip" 'install -d -m 700 /opt/sjhn-scheduler'
+tar -C deployment -cf - compose.trial.yaml Caddyfile scripts/deploy.sh scripts/verify-https.sh |
+  ssh "root@$trial_droplet_ip" 'tar -xf - -C /opt/sjhn-scheduler'
 ```
 
-On the Droplet, set `trial_droplet_ip` again and provision fresh trial secrets.
-Keep this terminal's passcode for signing in as `admin@example.test`.
+On the Droplet, set `trial_hostname` to the DNS name and provision trial secrets
+if this is a new deployment. Keep this terminal's passcode for signing in as
+`admin@example.test`.
 
 ```bash
 cd /opt/sjhn-scheduler
@@ -34,21 +39,32 @@ trial_digest=$(printf '%s' "$trial_passcode" | sha256sum | cut -d ' ' -f 1)
 printf '{"admin@example.test":"%s"}\n' "$trial_digest" > .trial-auth/accounts.json
 chmod 0444 .trial-auth/accounts.json
 cat > .env.trial <<EOF
-TRIAL_PUBLIC_URL=http://$trial_droplet_ip
+SCHEDULER_HOSTNAME=$trial_hostname
 TRIAL_DB_PASSWORD=$(openssl rand -hex 32)
 TRIAL_AUTH_SECRET=$(openssl rand -hex 32)
 EOF
-docker compose --env-file .env.trial -f compose.trial.yaml up -d --wait
+bash scripts/deploy.sh trial
 docker compose --env-file .env.trial -f compose.trial.yaml exec app ./node_modules/.bin/tsx prisma/seed.ts
 printf 'Trial passcode: %s\n' "$trial_passcode"
 unset trial_passcode trial_digest
 ```
 
-Open `http://DROPLET_IP/signin`. Keep the same `TRIAL_DB_PASSWORD` across
-restarts. To rotate the trial passcode and invalidate existing sessions, update
-the digest and `TRIAL_AUTH_SECRET` and recreate the app container.
+Open `https://<trial-hostname>/signin`. For an existing HTTP trial, replace
+`TRIAL_PUBLIC_URL` with `SCHEDULER_HOSTNAME` in `.env.trial`, keeping the existing
+database password, release image and database volume. To rotate the trial passcode
+and invalidate existing sessions, update the digest and `TRIAL_AUTH_SECRET`
+and redeploy.
 
-## Trial with a public hostname and Google sign-in
+For each release, use a versioned image tag or digest and keep the previous image
+reference for recovery. Run the same deploy script for every release. It validates
+Compose and Caddy, waits for container health, reloads the Caddyfile, and then
+checks the HTTP redirect and trusted HTTPS from the deployment host. Run
+`bash deployment/scripts/verify-https.sh <hostname>` from outside the Droplet to
+verify public access. Keep Caddy's `caddy-data` volume across releases so it can
+reuse certificates and renewal state. Configure uptime and certificate-expiry
+alerts from outside the Droplet so a host or network outage can still be detected.
+
+## Production with Google sign-in
 
 Prepared configuration only: no resources have been created. The initial target
 is one 4 GB Ubuntu 24.04 LTS Droplet in Toronto. Its base plan is currently about
@@ -158,12 +174,10 @@ invitations manual for the trial; outbound notification email is a later task.
 Run from `/opt/sjhn-scheduler` on the server:
 
 ```bash
-docker compose --env-file .env.production -f compose.production.yaml config --quiet
 docker compose --env-file .env.production -f compose.production.yaml pull
-docker compose --env-file .env.production -f compose.production.yaml up -d
+bash scripts/deploy.sh production
 docker compose --env-file .env.production -f compose.production.yaml ps
 docker compose --env-file .env.production -f compose.production.yaml logs --tail=100 app proxy
-curl --fail https://rota.sjhn.ca/api/health
 ```
 
 Caddy obtains/renews certificates and redirects HTTP to HTTPS after DNS resolves

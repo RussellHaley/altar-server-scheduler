@@ -25,7 +25,8 @@ services:
       APP_ENV: trial
       NODE_ENV: production
       AUTH_SECRET: ${TRIAL_AUTH_SECRET:?Set a random trial session secret}
-      AUTH_URL: ${TRIAL_PUBLIC_URL:?Set the trial URL, for example http://DROPLET_IP}
+      AUTH_URL: https://${SCHEDULER_HOSTNAME:?Set the trial hostname}
+      AUTH_TRUST_HOST: "true"
       AUTH_TRIAL_ACCOUNTS_FILE: /run/trial-accounts.json
       SCHEDULER_MCP_AUTH: ${SCHEDULER_MCP_AUTH:-}
       SCHEDULER_MCP_ORIGIN: ${SCHEDULER_MCP_ORIGIN:-}
@@ -43,8 +44,6 @@ services:
         read_only: true
         bind:
           create_host_path: false
-    ports:
-      - "${TRIAL_BIND_ADDRESS:-0.0.0.0}:${TRIAL_PORT:-80}:3000"
     depends_on:
       db:
         condition: service_healthy
@@ -56,6 +55,24 @@ services:
       start_period: 30s
     networks: [database, web]
 
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      SCHEDULER_HOSTNAME: ${SCHEDULER_HOSTNAME:?Set the trial hostname}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+    networks: [web]
+
 networks:
   database:
     internal: true
@@ -63,3 +80,5 @@ networks:
 
 volumes:
   trial-postgres:
+  caddy-data:
+  caddy-config:
