@@ -191,7 +191,6 @@ input[type="date"], input[type="time"], input[type="email"], input[type="text"],
 .workspace-content { min-width: 0; }
 .workspace-content > .shell { width: 100%; max-width: 1500px; padding: 26px 32px 64px; }
 .account-sidebar { background: linear-gradient(150deg, var(--brand-navy-highlight), var(--brand-navy) 45%); color: var(--brand-ivory); position: relative; padding: var(--control-height) 12px 28px; }
-.sidebar-body { position: sticky; top: 24px; }
 .sidebar-links { display: grid; gap: var(--sidebar-item-gap); }
 .sidebar-item { display: flex; align-items: center; justify-content: flex-start; gap: 13px; padding: 13px 15px; min-height: var(--control-height-large); font: 500 17px/1.5 var(--font-primary); text-align: left; white-space: nowrap; color: var(--brand-ivory); text-decoration: none; border-radius: 3px; background: transparent; border: 0; width: 100%; cursor: pointer; }
 .sidebar-links a[aria-current="page"] { background: var(--brand-burgundy); color: var(--brand-white); font-weight: 600; }
@@ -207,7 +206,7 @@ input[type="date"], input[type="time"], input[type="email"], input[type="text"],
   /* Fixed icon columns and single-line labels keep alignment stable while hit areas
      follow the shrinking viewport, preventing horizontal focus/scroll jumps. */
   .account-sidebar { --sidebar-gutter: 12px; --sidebar-link-inset: 15px; --sidebar-nav-icon-size: 23px; --sidebar-label-gap: 13px; padding-inline: var(--sidebar-gutter); padding-block-start: calc(var(--control-height) + 2 * var(--sidebar-item-gap)); }
-  .sidebar-body { overflow-x: hidden; }
+  .sidebar-body { overflow-x: clip; }
   .sidebar-body > div[id] { width: 100%; }
   .sidebar-links { grid-template-columns: minmax(0, 1fr); }
   .sidebar-item { min-width: 0; overflow: hidden; display: grid; grid-template-columns: var(--sidebar-nav-icon-size) minmax(0, 1fr); align-items: center; column-gap: var(--sidebar-label-gap); padding-inline: var(--sidebar-link-inset); white-space: nowrap; }
@@ -218,6 +217,8 @@ input[type="date"], input[type="time"], input[type="email"], input[type="text"],
   .sidebar-item { position: relative; }
   .account-sidebar[data-collapsed="true"] .sidebar-version { display: none; }
 }
+/* On shorter screens, let the page scroll all the way through the menu. */
+@media (min-width: 761px) and (min-height: 720px) { .sidebar-body { position: sticky; top: 24px; } }
 @media (max-width: 760px) { .sidebar-desktop-toggle { display: none; } }
 @media (prefers-reduced-motion: reduce) { .workspace { transition: none; } }
 .serving-home .dashboard-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; border-bottom: 1px solid var(--brand-border); padding-bottom: 18px; margin-bottom: 24px; }
@@ -239,7 +240,7 @@ input[type="date"], input[type="time"], input[type="email"], input[type="text"],
   .workspace { display: block; min-height: auto; }
   .account-sidebar { padding: 0 16px; }
   .mobile-menu-toggle { display: flex; align-items: center; justify-content: flex-start; gap: 12px; min-height: var(--control-height-large); width: 100%; padding: 10px 0; color: var(--brand-ivory); border: 0; border-radius: 0; background: transparent; }
-  .sidebar-body { position: static; padding: 8px 0 18px; }
+  .sidebar-body { padding: 8px 0 18px; }
   .account-sidebar[data-open="false"] .sidebar-body { display: none; }
   .sidebar-links { grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 5px; }
   .sidebar-item { font-size: 16px; }
@@ -536,7 +537,6 @@ input[type="date"], input[type="time"], input[type="email"], input[type="text"],
 .page-notices:not(:empty) { margin: 16px 0; }
 .mass-added-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 12px 16px; border: 1px solid var(--status-success); border-radius: 3px; background: var(--status-success-bg); color: var(--status-success); font-size: 14px; font-weight: 400; margin: 0; }
 .mass-added-status a { display: inline-flex; align-items: center; min-height: var(--control-height); font-weight: 600; }
-.sidebar-body { max-height: calc(100dvh - 48px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .sidebar-admin-links { border-top: 1px solid var(--brand-gold); margin-top: 18px; padding-top: 16px; }
 .sidebar-group-heading { grid-column: 1 / -1; margin: 0 15px 6px; font-size: 12px; font-weight: 600; color: var(--brand-ivory); letter-spacing: .06em; text-transform: uppercase; }
 .sidebar-loading-spinner { width: 16px; height: 16px; flex-shrink: 0; margin-left: auto; }
@@ -557,7 +557,6 @@ input[type="date"], input[type="time"], input[type="email"], input[type="text"],
 .scheduling-batch-actions { display: grid; gap: 16px; }
 .scheduling-batch-reject-form { display: flex; justify-content: flex-start; margin: 0; }
 @media (max-width: 760px) { .admin-approval-notice { margin: 12px 16px 0; } }
-@media (max-width: 760px) { .sidebar-body { max-height: none; overflow: visible; } }
 @media (max-width: 600px) { .add-mass-dialog { --dialog-width: 760px; } }
 
 
