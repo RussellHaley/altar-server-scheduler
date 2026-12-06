@@ -73,7 +73,9 @@ async function main() {
       const audit = await db.auditEvent.findFirstOrThrow({ where: { entityId: f.rota.id, action: "delete" } });
       assert.deepEqual(audit.metadata, { name: f.rota.name, previousState: state, massCount: 1, assignmentCount: 1, previousPublishedAt: prior.publishedAt?.toISOString() ?? null });
     }
-    const race = await fixture("PUBLISHED"), payload = await snapshot(race.rota.id);
+    const race = await fixture();
+    await db.rota.update({ where: { id: race.rota.id }, data: { state: "PUBLISHED", publishedAt: new Date() } });
+    const payload = await snapshot(race.rota.id);
     const attempts = await Promise.allSettled([1, 2].map(() => db.$transaction((tx) => deleteRotaRecord(tx, actor, payload))));
     assert.equal(attempts.filter((attempt) => attempt.status === "fulfilled").length, 1);
     assert.equal(await db.auditEvent.count({ where: { entityId: race.rota.id, action: "delete" } }), 1);
