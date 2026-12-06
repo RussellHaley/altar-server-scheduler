@@ -5,19 +5,15 @@ import { VolunteerDialog } from "@/components/volunteer-dialog";
 import { ButtonRipples } from "@/components/button-ripples";
 import { InteractionTooltips } from "@/components/interaction-tooltips";
 import type { Metadata } from "next";
-import { getImageProps } from "next/image";
-import guildMedal from "@/assets/branding/saint-stephen-medal.avif";
 import "./globals.css";
 import { GuildHeader } from "@/components/guild-header";
 import { AccountSidebar } from "@/components/account-sidebar";
 import { auth } from "@/auth";
 
-const { props: medalIcon } = getImageProps({ src: guildMedal, alt: "", width: 32 });
-
 export const metadata: Metadata = {
   title: "Guild of Saint Stephen · Altar Server Scheduler",
   description: "Altar server rota management",
-  icons: { icon: medalIcon.src },
+  icons: { icon: { url: "/favicon.ico?v=guild-medal", type: "image/x-icon", sizes: "16x16 32x32 48x48" } },
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

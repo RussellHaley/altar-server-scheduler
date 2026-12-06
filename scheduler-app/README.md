@@ -125,6 +125,31 @@ counts, rotas, accounts or assignments.
 
 The **Rotas & Masses** overview is a searchable, sortable table. Select a rota name to review it or its date range to open the calendar; publication and deletion controls stay aligned in their own columns. Individual Mass positions are managed inside a rota or from its calendar. **Add Mass** is the primary action; **Custom Rota** opens an empty-draft dialog, and **Import Calendar** opens a JSON file picker (up to 4 MB), validates the file and shows the monthly breakdown before saving one unpublished rota per month. It uses the same importer and replacement protections as the terminal command. Past and closed rotas remain available in expandable sections.
 
+## Release image and SBOM
+
+From the repository root, use Docker and Syft to build the Linux/amd64 runner
+and generate a CycloneDX 1.6 SBOM for that exact image ID:
+
+```bash
+bash deployment/scripts/build-release.sh sjhn-scheduler:release \
+  deployment/artifacts/sjhn-scheduler-release.cdx.json
+```
+
+To generate an SBOM and a Grype JSON report for an existing local image, install
+Docker, Syft and Grype, then run:
+
+```bash
+bash deployment/scripts/scan-image.sh sjhn-scheduler:release \
+  deployment/artifacts/sjhn-scheduler-release
+```
+
+The output prefix produces `.cdx.json` and `.grype.json` files. Keep both with
+the release image. The production container calls Prisma
+directly on startup. For manual startup data or calendar imports in that
+container, run `./node_modules/.bin/tsx prisma/seed.ts` or
+`./node_modules/.bin/tsx scripts/import-calendar.ts` with the calendar file and
+any importer flags.
+
 ## Adding a month of Masses
 
 Open **Rotas & Masses → Add a New Month**. The confirmed parish defaults

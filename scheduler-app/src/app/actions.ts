@@ -23,13 +23,14 @@ import { volunteerOptions, volunteerForPosition } from "@/lib/volunteering";
 import { withdrawalOptions, withdrawAssignment, undoWithdrawal, withdrawalUndoAvailable } from "@/lib/assignment-withdrawal";
 import { z } from "zod";
 import { massAppearanceSchema } from "@/lib/mass-appearance";
-import { publishRotaRecord, unpublishRotaRecord } from "@/lib/rota-publication";
+import { unpublishRotaRecord } from "@/lib/rota-publication";
 import { confirmMassUnavailability, setServiceUnavailability } from "@/lib/service-unavailability";
 import { localInvitationLoginEnabled } from "@/lib/sign-in-configuration";
 import { cancelInvitation, completeEnrollment } from "@/lib/enrollment-management";
 import { parishDateKey } from "@/lib/parish-time";
+import { publishableRotaStates } from "@/lib/rota-state";
 import { accountNameMissing } from "@/lib/account-name";
-import { AssignmentValidationError, savePositionAssignment } from "@/lib/assignment-management";
+import { AssignmentValidationError, clearPositionAssignment, savePositionAssignment } from "@/lib/assignment-management";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
@@ -39,7 +40,7 @@ import { ensureStarterConfiguration } from "../../prisma/starter-configuration";
 import { Prisma } from "@prisma/client";
 import { buildMonthPlan, configurationFromRows, dateSchema, monthBounds, plannedMassSchema, timeSchema } from "@/lib/monthly-schedule";
 import { serviceInstant } from "@/lib/zoned-time";
-import { createServiceWithSlots, updateServiceDetails, updateServiceAppearance } from "@/lib/service-management";
+import { createServiceWithSlots, lockMass, updateServiceDetails, updateServiceAppearance } from "@/lib/service-management";
 
 async function requireAdmin() {
   const session = await auth();
@@ -495,16 +496,6 @@ export async function editService(_previous: { success: boolean; message: string
   } catch (error) { return { success: false, message: scheduleError(error) }; }
 }
 
-export async function saveMassLiturgicalDetails(_previous: { success: boolean; message: string }, formData: FormData) {
-  try {
-    const actorId = await requireAdmin();
-    const data = massAppearanceSchema.required().extend({ serviceId: z.string().min(1) }).parse(Object.fromEntries(formData));
-    const saved = await prisma.$transaction((tx) => updateServiceAppearance(tx, { id: data.serviceId, liturgicalColor: data.liturgicalColor, cottaStyle: data.cottaStyle }, actorId));
-    refreshSchedule(saved.rotaId, saved.id);
-    return { success: true, message: "Liturgical details saved." };
-  } catch (error) { return { success: false, message: scheduleError(error) }; }
-}
-
 export async function addMonthlyRota(_previous: { success: boolean; message: string }, formData: FormData) {
   const actorId = await requireAdmin();
   try {
@@ -577,42 +568,20 @@ function refreshAssignments(serviceId: string, ...profileIds: (string | undefine
   for (const profileId of new Set(profileIds)) if (profileId) revalidatePath(`/admin/servers/${profileId}`);
 }
 
-export async function assignProfile(_: AssignmentActionState, formData: FormData): Promise<AssignmentActionState> {
-  try {
-    const actorId = await requireAdmin();
-    const data = z.object({ slotId: z.string().min(1), profileId: z.string().min(1) }).parse(Object.fromEntries(formData));
-    const result = await prisma.$transaction((tx) => savePositionAssignment(tx, data.slotId, data.profileId, actorId));
-    await audit(actorId, "Assignment", result.assignment.id, result.slotHadAssignment ? "update" : "create", result.slotHadAssignment ? "Changed server assignment" : "Assigned server profile to position slot");
-    refreshAssignments(result.serviceId, data.profileId, result.previousProfileId);
-    return { success: true, message: "Assignment saved." };
-  } catch (error) { return { success: false, message: assignmentError(error) }; }
-}
-
-export async function clearAssignment(_: AssignmentActionState, formData: FormData): Promise<AssignmentActionState> {
-  try {
-    const actorId = await requireAdmin();
-    const { slotId, assignmentId, profileId } = z.object({ slotId: z.string().min(1), assignmentId: z.string().min(1), profileId: z.string().min(1) }).parse(Object.fromEntries(formData));
-    const cleared = await prisma.$transaction(async (tx) => {
-      const position = await tx.positionSlot.findUnique({ where: { id: slotId }, select: { serviceId: true } });
-      if (!position) throw new AssignmentValidationError("This position no longer exists. Refresh the Mass to see the current positions.");
-      await tx.$queryRaw(Prisma.sql`SELECT id FROM "Service" WHERE id = ${position.serviceId} FOR UPDATE`);
-      const slot = await tx.positionSlot.findUniqueOrThrow({ where: { id: slotId }, include: { assignment: true } });
-      if (slot.assignment?.id !== assignmentId || slot.assignment.profileId !== profileId) throw new AssignmentValidationError("This assignment has changed. Review the current assignment before removing it.", slot.serviceId);
-      await tx.assignment.delete({ where: { id: slot.assignment.id } });
-      await tx.positionSlot.update({ where: { id: slot.id }, data: { state: slot.state === "CANCELLED" ? "CANCELLED" : "OPEN" } });
-      await tx.auditEvent.create({ data: { actorId, entityType: "Assignment", entityId: slot.assignment.id, action: "delete", summary: "Cleared server assignment from position slot", metadata: { serviceId: slot.serviceId, slotId, profileId: slot.assignment.profileId } } });
-      return { serviceId: slot.serviceId, profileId: slot.assignment.profileId };
-    });
-    refreshAssignments(cleared.serviceId, cleared.profileId);
-    return { success: true, message: "Assignment cleared." };
-  } catch (error) { return { success: false, message: assignmentError(error) }; }
-}
-
 export async function publishRota(_: { success: boolean; message: string }, formData: FormData) {
   try {
     const actorId = await requireAdmin();
     const rotaId = z.string().min(1).parse(formData.get("rotaId"));
-    await prisma.$transaction((tx) => publishRotaRecord(tx, actorId, rotaId));
+    await prisma.$transaction(async (tx) => {
+      const changed = await tx.rota.updateMany({ where: { id: rotaId, state: { in: [...publishableRotaStates] } }, data: { state: "PUBLISHED", publishedById: actorId, publishedAt: new Date() } });
+      if (changed.count) {
+        await tx.auditEvent.create({ data: { actorId, entityType: "Rota", entityId: rotaId, action: "publish", summary: "Published rota for the parish" } });
+      } else {
+        const rota = await tx.rota.findUnique({ where: { id: rotaId } });
+        if (!rota) throw new Error("This rota no longer exists. Refresh the page.");
+        if (rota.state !== "PUBLISHED") throw new Error("This rota is closed and cannot be published.");
+      }
+    });
     for (const path of ["/", "/account", "/account/settings", "/admin/rota", "/admin/calendar", `/admin/rota/${rotaId}`]) revalidatePath(path);
     return { success: true, message: "Rota published. It is now visible to the parish." };
   } catch (error) { return { success: false, message: scheduleError(error) }; }
@@ -736,18 +705,92 @@ export async function undoMassWithdrawal(_previous: { success: boolean; message:
 
 const torchbearerCountSchema = z.enum([String(standardTorchbearerCount), String(extendedTorchbearerCount)]);
 
-export async function changeMassTorchbearers(_previous: { success: boolean; message: string }, formData: FormData) {
+const massPageChangesSchema = z.object({
+  serviceId: z.string().min(1),
+  appearance: massAppearanceSchema.required().optional(),
+  details: serviceInputSchema.omit({ liturgicalColor: true, cottaStyle: true }).optional(),
+  pair: z.object({
+    expectedCount: torchbearerCountSchema,
+    targetCount: torchbearerCountSchema,
+    extraAssignments: z.array(z.object({ id: z.string(), profileId: z.string() })).max(torchbearerPairSize),
+  }).optional(),
+  assignments: z.array(z.object({
+    slotId: z.string().min(1),
+    expectedProfileId: z.string().nullable(),
+    profileId: z.string().nullable(),
+  })),
+});
+
+export async function saveMassPage(_: AssignmentActionState, formData: FormData): Promise<AssignmentActionState> {
   try {
     const actorId = await requireAdmin();
-    const data = z.object({ serviceId: z.string().min(1), expectedCount: torchbearerCountSchema, targetCount: torchbearerCountSchema, assignmentIds: z.string().max(inputLimits.assignmentSnapshot) }).parse(Object.fromEntries(formData));
-    const expectedAssignments = z.array(z.string()).max(torchbearerPairSize).parse(JSON.parse(data.assignmentIds));
-    const result = await prisma.$transaction((tx) => changeTorchbearerPair(tx, actorId, data.serviceId, Number(data.expectedCount), Number(data.targetCount), expectedAssignments));
-    refreshSchedule(result.rotaId, result.serviceId);
-    revalidatePath("/account"); revalidatePath("/admin/servers"); revalidatePath("/admin/servers/[id]", "page");
-    return { success: true, message: Number(data.targetCount) === extendedTorchbearerCount ? "Two torchbearer positions added." : "Extra torchbearer pair removed." };
-  } catch (error) { return { success: false, message: scheduleError(error) }; }
-}
+    const data = massPageChangesSchema.parse(JSON.parse(String(formData.get("changes") ?? "")));
+    const { serviceId, assignments, pair, details, appearance } = data;
+    const result = await prisma.$transaction(async (tx) => {
+      await lockMass(tx, serviceId);
+      const service = await tx.service.findUniqueOrThrow({ where: { id: serviceId }, include: {
+        slots: { include: { assignment: true, requirement: { select: { role: { select: { abbreviation: true } } } } } },
+      } });
+      const extraSlots = service.slots.filter((slot) => slot.slotNumber > standardTorchbearerCount && slot.requirement.role.abbreviation === "TB");
+      const extraAssignments = extraSlots.flatMap(({ assignment }) => assignment ? [assignment] : []);
+      if (pair) {
+        if (details && details.templateId !== service.templateId) throw new Error("Save the new Mass form before changing its torchbearer positions.");
+        if (extraAssignments.length !== pair.extraAssignments.length || extraAssignments.some((assignment) =>
+          !pair.extraAssignments.some((expected) => expected.id === assignment.id && expected.profileId === assignment.profileId))) {
+          throw new Error("The extra torchbearer assignments have changed. Refresh this Mass and review them.");
+        }
+        await changeTorchbearerPair(tx, actorId, serviceId, Number(pair.expectedCount), Number(pair.targetCount), pair.extraAssignments.map(({ id }) => id));
+      }
+      const opened = pair && Number(pair.targetCount) === extendedTorchbearerCount
+        ? await tx.positionSlot.findMany({ where: { serviceId, slotNumber: { gt: standardTorchbearerCount }, requirement: { role: { abbreviation: "TB" } } } })
+        : [];
+      const changes = assignments.map((change) => {
+        const added = opened.find((slot) => change.slotId === `new-torchbearer-${slot.slotNumber}`);
+        const slot = added ?? service.slots.find((slot) => slot.id === change.slotId);
+        const previous = added ? null : service.slots.find((old) => old.id === slot?.id)?.assignment?.profileId ?? null;
+        if (!slot || slot.state === "CANCELLED" || previous !== change.expectedProfileId ||
+          (pair && Number(pair.targetCount) === standardTorchbearerCount && extraSlots.some((extra) => extra.id === slot.id))) {
+          throw new Error("A position or assignment changed while you were editing. Refresh this Mass and review your changes.");
+        }
+        return { ...change, slotId: slot.id };
+      });
+      if (new Set(changes.map(({ slotId }) => slotId)).size !== changes.length) throw new Error("A position was edited twice.");
 
+      // Release people moving between positions before validating the new assignments.
+      const destinations = new Set(changes.map(({ profileId }) => profileId).filter(Boolean));
+      for (const change of changes) {
+        if (!change.profileId || (change.expectedProfileId && destinations.has(change.expectedProfileId))) {
+          await clearPositionAssignment(tx, change.slotId, actorId);
+        }
+      }
+      if (details) {
+        if (details.templateId !== service.templateId && changes.some(({ profileId }) => profileId)) {
+          throw new Error("Save the new Mass form before assigning its positions.");
+        }
+        await updateServiceDetails(tx, { ...details, ...appearance, id: serviceId, startsAt: serviceInstant(details.date, details.time) }, actorId);
+      } else if (appearance) {
+        await updateServiceAppearance(tx, { ...appearance, id: serviceId }, actorId);
+      }
+      for (const change of changes) {
+        if (!change.profileId) continue;
+        const saved = await savePositionAssignment(tx, change.slotId, change.profileId, actorId);
+        await tx.auditEvent.create({ data: {
+          actorId, entityType: "Assignment", entityId: saved.assignment.id,
+          action: saved.slotHadAssignment ? "update" : "create", summary: "Saved server assignment from the Mass editor",
+        } });
+      }
+      return { rotaId: service.rotaId, profileIds: [
+        ...changes.flatMap(({ profileId, expectedProfileId }) => [profileId ?? undefined, expectedProfileId ?? undefined]),
+        ...extraAssignments.map(({ profileId }) => profileId),
+      ] };
+    });
+    refreshSchedule(result.rotaId, serviceId);
+    refreshAssignments(serviceId, ...result.profileIds);
+    return { success: true, message: "Mass changes saved." };
+  } catch (error) {
+    return { success: false, message: error instanceof AssignmentValidationError ? assignmentError(error) : scheduleError(error) };
+  }
+}
 
 export async function importCalendarFile(formData: FormData) {
   try {
