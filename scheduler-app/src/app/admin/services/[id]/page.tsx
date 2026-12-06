@@ -53,7 +53,7 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
     return {
       slotId: slot.id,
       slotNumber: slot.slotNumber,
-      positionName: role.abbreviation === "VI" ? `Mitre / Crozier Bearer ${slot.slotNumber}` : positionLabel(slot),
+      positionName: positionLabel(slot),
       assignmentId: slot.assignment?.id,
       assignedProfileId: slot.assignment?.profileId,
       assignedProfileName: slot.assignment ? `${slot.assignment.profile.firstName} ${slot.assignment.profile.lastName}` : undefined,
