@@ -24,10 +24,10 @@ async function main() {
     await db.roleQualification.create({ data: { profileId, roleId: requirement.roleId, grantedById: actor } });
     const wholeDay = await db.availabilityOverride.create({ data: { profileId, createdById: actor, startsAt: new Date(`${year}-01-20`), endsAt: new Date(`${year}-01-20`), isAvailable: false } });
     let index = 0;
-    async function fixture(state: RotaState = "DRAFT") {
+    async function fixture() {
+      const fixtureDay = String(index + 1).padStart(2, "0");
       const rota = await db.rota.create({ data: { name: `${prefix}-${index++}`, startDate: new Date(`${year}-01-01`), endDate: new Date(`${year}-01-31`) } });
-      const mass = await db.$transaction((tx) => createServiceWithSlots(tx, { rotaId: rota.id, name: "Deletion fixture Mass", startsAt: new Date(`${year}-01-08T18:00:00Z`), templateId: template.id }));
-      if (state !== "DRAFT") await db.rota.update({ where: { id: rota.id }, data: { state, publishedAt: state === "PUBLISHED" ? new Date() : null } });
+      const mass = await db.$transaction((tx) => createServiceWithSlots(tx, { rotaId: rota.id, name: "Deletion fixture Mass", startsAt: new Date(`${year}-01-${fixtureDay}T18:00:00Z`), templateId: template.id }));
       return { rota, mass, slot: await db.positionSlot.findFirstOrThrow({ where: { serviceId: mass.id, requirement: { roleId: requirement.roleId } } }) };
     }
     const changed = await fixture();
@@ -51,8 +51,9 @@ async function main() {
     assert.equal(await db.auditEvent.count({ where: { entityId: changed.rota.id, action: "delete" } }), 0);
 
     for (const state of ["DRAFT", "GENERATED", "UNDER_REVIEW", "PUBLISHED", "ARCHIVED", "CANCELLED", "REPLACED"] as RotaState[]) {
-      const f = await fixture(state);
+      const f = await fixture();
       const assignment = await db.$transaction((tx) => savePositionAssignment(tx, f.slot.id, profileId, actor));
+      if (state !== "DRAFT") await db.rota.update({ where: { id: f.rota.id }, data: { state, publishedAt: state === "PUBLISHED" ? new Date() : null } });
       const unavailable = await db.serviceUnavailability.create({ data: { serviceId: f.mass.id, profileId, createdById: actor } });
       const withdrawal = await db.assignmentWithdrawal.create({ data: { profileId, slotId: f.slot.id, closedAt: new Date() } });
       const data = await snapshot(f.rota.id);
