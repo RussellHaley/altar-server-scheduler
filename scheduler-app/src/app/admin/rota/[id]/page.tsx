@@ -14,6 +14,7 @@ import { readMonthlyConfiguration } from "@/lib/monthly-schedule";
 import { RotaPublicationControl } from "@/components/rota-publication-control";
 import { canDeleteRota, canEditRota } from "@/lib/rota-state";
 import { massStaffing } from "@/lib/mass-staffing";
+import { Breadcrumbs } from "@/components/breadcrumbs";
 
 export default async function RotaServicesPage({ params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
@@ -34,7 +35,7 @@ export default async function RotaServicesPage({ params }: { params: Promise<{ i
     return configuration?.rules.find((rule) => rule.id === ruleId)?.templateChoices;
   };
   return <main className="shell monthly-page">
-    <p><a href="/admin/rota">← Rota administration</a></p>
+    <Breadcrumbs items={[{ label: "Rotas & Masses", href: "/admin/rota" }, { label: rota.name }]} />
     <header className="rota-service-heading">
       <div><h1><CalendarLink href={`/admin/calendar?rota=${rota.id}`} className="rota-title-calendar-link" help={`View ${rota.name} in the calendar`}>{rota.name}</CalendarLink></h1><div className="rota-heading-meta"><span>{activeMasses.length} Masses</span></div></div>
       <div className="rota-review-actions">

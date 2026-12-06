@@ -473,6 +473,12 @@ input[type="date"], input[type="time"], input[type="email"], input[type="text"],
 .publish-rota-dialog li { margin: 8px 0; }
 .rota-admin-page-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 20px 28px; padding-bottom: 24px; margin-bottom: 24px; border-bottom: 1px solid var(--brand-border); }
 .rota-admin-page-heading h1 { margin: 0; color: var(--brand-navy); font-size: clamp(28px, 3vw, 36px); }
+.breadcrumbs { margin: 0 0 14px; color: var(--brand-navy-highlight); font-size: 14px; line-height: 1.5; }
+.breadcrumbs ol { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; padding: 0; list-style: none; }
+.breadcrumbs li { display: inline-flex; min-width: 0; align-items: center; gap: 8px; }
+.breadcrumbs a { color: var(--brand-navy); text-decoration: underline; text-underline-offset: 2px; }
+.breadcrumbs [aria-current="page"] { color: var(--brand-navy); font-weight: 600; }
+.breadcrumb-separator { color: var(--brand-border); }
 .rota-page-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .rota-page-actions .add-mass-control { display: flex; flex-direction: column; min-width: 0; }
 .rota-page-actions .add-mass-trigger { flex: 1; }
@@ -1212,6 +1218,7 @@ summary.service-week-heading .service-week-date { font-size: 15px; }
 .rota-table-publication { width: 1%; }
 .rota-table .rota-table-actions-cell { text-align: right; }
 .rota-table-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.rota-table-edit-link { min-height: var(--control-height); white-space: nowrap; }
 
 .admin-data-table thead th:has(.table-sort-button) { padding-block: 0; }
 

@@ -1,5 +1,12 @@
 # DigitalOcean trial deployment
 
+## Release versions
+
+Tag releases as `vYYYY.MM.N`, where `N` starts at 1 each month and increases
+for every release that month (for example, `v2026.12.1`). Use the same tag for
+the Git release and app image. The app image build records the release tag and
+source commit as OCI labels. Keep prior image tags on the server for rollback.
+
 ## Trial with HTTPS and a passcode
 
 For a scheduler-only trial, create an Ubuntu 24.04 x64 Droplet in Toronto with

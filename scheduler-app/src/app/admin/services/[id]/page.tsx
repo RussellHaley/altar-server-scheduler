@@ -19,6 +19,7 @@ import { readMonthlyConfiguration } from "@/lib/monthly-schedule";
 import { serviceTimeValue } from "@/lib/zoned-time";
 import { liturgicalColour } from "@/lib/liturgical-colour";
 import { MassLiturgicalDetails } from "@/components/mass-liturgical-details";
+import { Breadcrumbs } from "@/components/breadcrumbs";
 
 function calendarHref(rotaId: string, day: string) {
   return `/admin/calendar?rota=${encodeURIComponent(rotaId)}&month=${day.slice(0, isoDateFormat.monthLength)}&day=${day}`;
@@ -69,7 +70,8 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
   const initialDetails = { name: service.name, date: currentDay, time: serviceTimeValue(service.startsAt), templateId: service.templateId ?? "" };
   const savedProfiles = Object.fromEntries(service.slots.flatMap((slot) => slot.assignment ? [[slot.id, slot.assignment.profileId]] : []));
   return <main className="shell mass-admin-page">
-    <div className="mass-page-navigation"><CalendarLink href={calendarHref(service.rotaId, currentDay)}>← Rota Calendar</CalendarLink>{(previousMass || nextMass) && <nav aria-label="Mass navigation">
+    <Breadcrumbs items={[{ label: "Rotas & Masses", href: "/admin/rota" }, { label: service.rota.name, href: `/admin/rota/${service.rotaId}` }, { label: `${service.name} · Serving positions` }]} />
+    <div className="mass-page-navigation"><CalendarLink href={calendarHref(service.rotaId, currentDay)}>View Rota Calendar</CalendarLink>{(previousMass || nextMass) && <nav aria-label="Mass navigation">
       {previousMass && <LoadingLink href={`/admin/services/${previousMass.id}`} className="quiet-button mass-day-link" pendingLabel="Opening…" help={`Open the previous Mass: ${massDate(previousMass.startsAt)} at ${massTime(previousMass.startsAt)}`}>← Previous Mass</LoadingLink>}
       {nextMass && <LoadingLink href={`/admin/services/${nextMass.id}`} className="quiet-button mass-day-link" pendingLabel="Opening…" help={`Open the next Mass: ${massDate(nextMass.startsAt)} at ${massTime(nextMass.startsAt)}`}>Next Mass →</LoadingLink>}
     </nav>}</div>
