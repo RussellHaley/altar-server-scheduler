@@ -2,7 +2,13 @@ export function roleLabel(role: { name: string; abbreviation: string }) {
   return role.abbreviation === "VI" ? "Vimpe" : role.name;
 }
 
+const bishopBearerPositions = ["Mitre Bearer", "Crozier Bearer"] as const;
+
 export function positionLabel(slot: { slotNumber: number; requirement: { requiredCount: number; role: { name: string; abbreviation: string } } }) {
+  if (slot.requirement.role.abbreviation === "VI" && slot.requirement.requiredCount === bishopBearerPositions.length) {
+    const title = bishopBearerPositions[slot.slotNumber - 1];
+    if (title) return title;
+  }
   return roleLabel(slot.requirement.role) + (slot.requirement.requiredCount > 1 ? ` ${slot.slotNumber}` : "");
 }
 
