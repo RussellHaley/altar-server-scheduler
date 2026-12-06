@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useActionState, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createContext, useActionState, useCallback, useContext, useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { extendedTorchbearerCount } from "../../prisma/staffing-rules";
 import { saveMassPage } from "@/app/actions";
@@ -159,7 +159,7 @@ export function MassPageEditor({ serviceId, editable, initialDetails, liturgical
     if (destination) router.push(destination);
   }
 
-  function handleNavigation(event: React.MouseEvent<HTMLAnchorElement>, href: string) {
+  function handleNavigation(event: MouseEvent<HTMLAnchorElement>, href: string) {
     if (!dirty || pending) return;
     event.preventDefault();
     setPendingNavigation(href);
