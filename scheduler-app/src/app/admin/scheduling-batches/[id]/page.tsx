@@ -47,6 +47,7 @@ const reviewErrors: Record<string, string> = {
   BLOCKED_PREVIEW: "Resolve the blocking issues before applying.",
   PREVIEW_EXPIRED: "This preview has expired. Create a fresh preview.",
   BATCH_APPLIED: "This batch has already been applied.",
+  BATCH_REJECTED: "This batch was rejected and can no longer be applied.",
 };
 
 export default async function ReviewSchedulingBatch({ params, searchParams }: {
@@ -69,7 +70,7 @@ export default async function ReviewSchedulingBatch({ params, searchParams }: {
     select: { id: true, displayName: true }, orderBy: [{ displayName: "asc" }, { id: "asc" }],
   }) : [];
   const status = { PREVIEW: "Awaiting approval", BLOCKED: "Review required", APPROVED: "Approved and ready to apply",
-    EXPIRED: "Expired. Create a fresh preview.", APPLIED: "Applied" }[batch.status];
+    EXPIRED: "Expired. Create a fresh preview.", REJECTED: "Rejected · no changes applied", APPLIED: "Applied" }[batch.status];
   return <main className="shell">
     <header className="dashboard-heading"><h1>{titles[batch.operation] ?? "Scheduling batch"}</h1><p>{status}</p></header>
     {reviewError && <p className="form-error" role="alert">{reviewError}</p>}
@@ -77,9 +78,9 @@ export default async function ReviewSchedulingBatch({ params, searchParams }: {
     <ReviewIssues title="Warnings" issues={batch.warnings} />
     <ReviewRows title="Changes" rows={batch.changes} />
     <ReviewRows title="Already up to date" rows={batch.unchanged} />
-    {(batch.canApply || batch.incomplete.length > 0) && <section className="serving-panel">
-      <h2>{batch.incomplete.length ? "Server details" : "Confirm changes"}</h2>
-      <SchedulingBatchForm id={id} fingerprint={batch.fingerprint} status={batch.status} canApply={batch.canApply}>
+    {(batch.canApply || batch.canReject || batch.incomplete.length > 0) && <section className="serving-panel">
+      <h2>{batch.incomplete.length ? "Server details" : batch.canApply ? "Confirm changes" : "Close this batch"}</h2>
+      <SchedulingBatchForm id={id} fingerprint={batch.fingerprint} status={batch.status} canApply={batch.canApply} canReject={batch.canReject}>
         {batch.incomplete.length > 0 && <div className="form-fields-two">
           {batch.incomplete.map((row) => <fieldset className="field-full" key={row.rowId}>
             <legend>{row.name}</legend>

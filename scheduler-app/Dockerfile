@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1.7
 
 ARG APT_CHECK_DATE=true
+ARG APP_VERSION=development
 
 FROM node:22.23.5-trixie-slim@sha256:f0960f8dc047f358e3fb428f36ccba21732194fa5f0cac849f401e63e62fb9e6 AS base
 ARG APT_CHECK_DATE
@@ -36,7 +37,9 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
 FROM patched-base AS runner
+ARG APP_VERSION
 ENV NODE_ENV=production
+ENV APP_VERSION=${APP_VERSION}
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN rm -rf /usr/local/lib/node_modules/npm \
   && rm -f /usr/local/bin/npm /usr/local/bin/npx

@@ -302,6 +302,7 @@ model SchedulingBatch {
   createdAt      DateTime @default(now())
   expiresAt      DateTime
   approvedAt     DateTime?
+  rejectedAt     DateTime?
   appliedAt      DateTime?
   idempotencyKey String?
   receipt        Json?

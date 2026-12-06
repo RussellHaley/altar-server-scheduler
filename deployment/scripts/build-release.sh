@@ -22,6 +22,7 @@ work_dir=$(mktemp -d "$sbom_dir/.sbom.XXXXXXXX")
 trap 'rm -f -- "$work_dir/image-id" "$work_dir/release.cdx.json"; rmdir -- "$work_dir"' EXIT
 
 docker buildx build --no-cache-filter patched-base --platform linux/amd64 --target runner --tag "$image_tag" \
+  --build-arg "APP_VERSION=$release_version" \
   --label "org.opencontainers.image.version=$release_version" \
   --label "org.opencontainers.image.revision=$source_revision" \
   --iidfile "$work_dir/image-id" "$app_dir"

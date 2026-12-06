@@ -6,6 +6,7 @@ import { serverResources } from "@/lib/server-resources";
 export const metadata: Metadata = { title: "Help · Guild of Saint Stephen" };
 
 export default function HelpPage() {
+  const appVersion = process.env.APP_VERSION || "Development";
   return <main className="shell help-page">
     <header className="topbar"><h1>Help</h1></header>
     <section className="card" aria-labelledby="server-resources-heading">
@@ -18,5 +19,6 @@ export default function HelpPage() {
         </ExternalResourceLink>
       </li>)}</ul>
     </section>
+    <p className="help-version">Version {appVersion}</p>
   </main>;
 }

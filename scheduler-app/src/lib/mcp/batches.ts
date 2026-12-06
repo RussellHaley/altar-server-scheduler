@@ -55,10 +55,12 @@ function visiblePreview(batch: SchedulingBatch) {
 export function summarizeBatch(batch: SchedulingBatch) {
   const preview = visiblePreview(batch);
   const expired = batch.expiresAt <= new Date();
-  const status = batch.appliedAt ? "APPLIED" : expired ? "EXPIRED" : batch.approvedAt ? "APPROVED" : preview.issues.length ? "BLOCKED" : "PREVIEW";
+  const status = batch.rejectedAt ? "REJECTED" : batch.appliedAt ? "APPLIED" : expired ? "EXPIRED" : batch.approvedAt ? "APPROVED" : preview.issues.length ? "BLOCKED" : "PREVIEW";
   const limit = 80;
   return { previewId: batch.id, operation: batch.operation, expiresAt: batch.expiresAt.toISOString(),
-    status, reviewPath: reviewPath(batch.id), reviewUrl: batch.environment.startsWith("http") ? batch.environment + reviewPath(batch.id) : reviewPath(batch.id), canApply: !expired && !batch.appliedAt && !preview.issues.length,
+    status, reviewPath: reviewPath(batch.id), reviewUrl: batch.environment.startsWith("http") ? batch.environment + reviewPath(batch.id) : reviewPath(batch.id),
+    canApply: !batch.rejectedAt && !expired && !batch.appliedAt && !preview.issues.length,
+    canReject: !batch.rejectedAt && !expired && !batch.appliedAt,
     counts: { changes: preview.changes.length, unchanged: preview.unchanged.length, issues: preview.issues.length, warnings: preview.warnings.length },
     changes: preview.changes.slice(0, limit), unchanged: preview.unchanged.slice(0, limit),
     issues: preview.issues.slice(0, limit), warnings: preview.warnings.slice(0, limit), receipt: batch.receipt };
@@ -77,6 +79,7 @@ async function owned(db: Prisma.TransactionClient, actor: BatchActor, previewId:
 }
 
 function assertPending(batch: SchedulingBatch) {
+  if (batch.rejectedAt) throw new BatchError("BATCH_REJECTED", "This scheduling batch was rejected and cannot be applied.");
   if (batch.appliedAt) throw new BatchError("BATCH_APPLIED", "This batch has already been applied.");
   if (batch.expiresAt <= new Date()) throw new BatchError("PREVIEW_EXPIRED", "Create a fresh preview before applying.");
 }
@@ -104,7 +107,7 @@ export function getBatch(actor: BatchActor, previewId: string) {
 export async function getReview(actor: BatchActor, previewId: string) {
   const batch = await getBatch(actor, previewId);
   let incomplete: { rowId: string; name: string; needsDate: boolean; needsGuardian: boolean }[] = [];
-  if (batch.operation === "servers" && !batch.appliedAt && batch.expiresAt > new Date()) {
+  if (batch.operation === "servers" && !batch.rejectedAt && !batch.appliedAt && batch.expiresAt > new Date()) {
     const input = serverImport.parse(batch.input);
     const guardians = new Set((await prisma.userAccount.findMany({
       where: { id: { in: input.profiles.flatMap((row) => row.managerId ? [row.managerId] : []) } }, select: { id: true },
@@ -152,6 +155,18 @@ export async function setBatchApproval(actor: BatchActor, previewId: string, fin
     await tx.auditEvent.create({ data: { actorId: actor.actorId, entityType: "SchedulingBatch", entityId: previewId,
       action: approve ? "approve" : "withdraw-approval", summary: approve ? "Approved scheduling batch" : "Withdrew scheduling batch approval",
       metadata: { fingerprint } } });
+  }, transactionOptions);
+}
+
+export async function rejectBatch(actor: BatchActor, previewId: string, fingerprint: string) {
+  return prisma.$transaction(async (tx) => {
+    await lockBatch(tx, previewId);
+    const batch = await owned(tx, actor, previewId);
+    assertPending(batch);
+    if (batch.fingerprint !== fingerprint) throw new BatchError("STALE_PREVIEW", "Refresh the review before rejecting it.");
+    await tx.schedulingBatch.update({ where: { id: batch.id }, data: { rejectedAt: new Date(), approvedAt: null, input: {} } });
+    await tx.auditEvent.create({ data: { actorId: actor.actorId, entityType: "SchedulingBatch", entityId: previewId,
+      action: "reject", summary: "Rejected scheduling batch", metadata: { fingerprint } } });
   }, transactionOptions);
 }
 

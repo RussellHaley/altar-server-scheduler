@@ -18,11 +18,15 @@ function SidebarLinkContent({ icon, label }: { icon: IconName; label: string }) 
   const { pending } = useLinkStatus();
   return <><SidebarItemContent icon={icon} label={label} />{pending && <><NavigationLoadingFeedback label={`Loading ${label}…`} /><ButtonSpinner className="sidebar-loading-spinner" /><span className="visually-hidden" role="status">Loading {label}…</span></>}</>;
 }
-function SidebarLink({ href, current, icon, label }: { href: string; current?: boolean; icon: IconName; label: string }) {
-  return <Link className="sidebar-item sidebar-action" href={href} data-tooltip={label} aria-current={current ? "page" : undefined}><SidebarLinkContent icon={icon} label={label} /></Link>;
+function SidebarLink({ href, current, icon, label, notificationCount }: { href: string; current?: boolean; icon: IconName; label: string; notificationCount?: number }) {
+  const detail = notificationCount ? `${notificationCount} to check` : undefined;
+  return <Link className="sidebar-item sidebar-action" href={href} data-tooltip={detail ? `${label} · ${detail}` : label} aria-label={detail ? `${label}, ${detail}` : undefined} aria-current={current ? "page" : undefined}>
+    <SidebarLinkContent icon={icon} label={label} />
+    {notificationCount ? <span className="sidebar-notification-count" aria-hidden="true">{notificationCount}</span> : null}
+  </Link>;
 }
 
-export function AccountSidebar({ isAdministrator }: { isAdministrator: boolean }) {
+export function AccountSidebar({ isAdministrator, pendingApprovalCount = 0, appVersion }: { isAdministrator: boolean; pendingApprovalCount?: number; appVersion: string }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -47,11 +51,14 @@ export function AccountSidebar({ isAdministrator }: { isAdministrator: boolean }
         {isAdministrator && <nav className="sidebar-links sidebar-admin-links" aria-label="Administration" onClick={closeCurrentLink}>
           <h2 className="sidebar-group-heading" aria-label="Administration" data-tooltip="Administration">Admin</h2>
           <SidebarLink href="/admin/rota" current={pathname.startsWith("/admin/rota") || pathname.startsWith("/admin/services")} icon="list" label="Rotas & Masses" />
+          <SidebarLink href="/admin/scheduling-batches" current={pathname.startsWith("/admin/scheduling-batches")} icon="availability" label="Approvals" notificationCount={pendingApprovalCount} />
           <SidebarLink href="/admin/calendar" current={pathname.startsWith("/admin/calendar")} icon="calendar" label="Calendar" />
           <SidebarLink href="/admin/servers" current={pathname.startsWith("/admin/servers")} icon="people" label="Servers" />
           <SidebarLink href="/admin/accounts" current={pathname.startsWith("/admin/accounts")} icon="user" label="Accounts" />
         </nav>}
-        <div className="sidebar-footer"><form action={logout}><button type="submit" data-tooltip="Sign out" className="sidebar-item sidebar-action"><SidebarItemContent icon="signout" label="Sign out" /></button></form></div>
+        <div className="sidebar-footer"><form action={logout}><button type="submit" data-tooltip="Sign out" className="sidebar-item sidebar-action"><SidebarItemContent icon="signout" label="Sign out" /></button></form>
+          <p className="sidebar-version">Version {appVersion}</p>
+        </div>
       </div>
     </div>
   </aside>;

@@ -1,11 +1,11 @@
 import { auth } from "@/auth";
 import { mcpConfiguration } from "@/lib/mcp/auth";
-import { applyBatch, BatchError, completeProfileDetails, reviewPath, setBatchApproval } from "@/lib/mcp/batches";
+import { applyBatch, BatchError, completeProfileDetails, rejectBatch, reviewPath, setBatchApproval } from "@/lib/mcp/batches";
 import { refreshSchedulingViews } from "@/lib/mcp/revalidate";
 import { z } from "zod";
 
 const formInput = z.object({
-  intent: z.enum(["details", "approve", "withdraw", "apply"]),
+  intent: z.enum(["details", "approve", "withdraw", "apply", "reject"]),
   fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
 });
 
@@ -26,7 +26,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     else if (intent === "apply") {
       await applyBatch(actor, id, `scheduler-review:${id}`, fingerprint);
       refreshSchedulingViews();
-    } else await setBatchApproval(actor, id, fingerprint, intent === "approve");
+    } else if (intent === "reject") await rejectBatch(actor, id, fingerprint);
+    else await setBatchApproval(actor, id, fingerprint, intent === "approve");
   } catch (error) {
     if (error instanceof BatchError) url.searchParams.set("issue", error.code);
     else {
