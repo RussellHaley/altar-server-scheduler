@@ -2,10 +2,21 @@
 
 ## Release versions
 
-Tag releases as `vYYYY.MM.N`, where `N` starts at 1 each month and increases
-for every release that month (for example, `v2026.12.1`). Use the same tag for
-the Git release and app image. The app image build records the release tag and
-source commit as OCI labels. Keep prior image tags on the server for rollback.
+Use `vYYYY.MM.N` for scheduler releases. `YYYY` is the four-digit release year,
+`MM` is the two-digit release month, and `N` is the release number within that
+month. Start at `1` each month and increase by one for every release, including
+fixes. For example, `v2026.12.1` is followed by `v2026.12.2`, and the first
+January release is `v2027.01.1`.
+
+Check both local and remote tags before choosing the next number. Create an
+annotated Git tag on the release commit and push it to `origin` with `master`.
+If the tagged release needs a fix, give the fix a new version and keep the
+existing tag on its original commit.
+
+Build the app image from a clean checkout of the tagged commit and use the same
+version as the image tag. The build script sets the version displayed in the
+app and records the version and source commit as OCI labels. Keep prior image
+tags on the server for rollback.
 
 ## Trial with HTTPS and a passcode
 
