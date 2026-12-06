@@ -1,3 +1,5 @@
+# syntax=docker/dockerfile:1.7
+
 ARG APT_CHECK_DATE=true
 
 FROM node:22.23.5-trixie-slim@sha256:f0960f8dc047f358e3fb428f36ccba21732194fa5f0cac849f401e63e62fb9e6 AS base
@@ -18,7 +20,8 @@ RUN if [ "$APT_CHECK_DATE" = "false" ]; then apt-get -o Acquire::Check-Date=fals
 
 FROM base AS dependencies
 COPY package*.json ./
-RUN npm ci
+RUN --mount=type=cache,id=sjhn-scheduler-npm,target=/root/.npm,sharing=locked \
+  npm ci --prefer-offline
 
 FROM dependencies AS development
 COPY . .
