@@ -13,14 +13,21 @@ Let's Encrypt certificate and redirects HTTP to HTTPS. Next.js and PostgreSQL
 are reachable only inside Docker. Use synthetic data and a disposable passcode.
 Sign-in uses a read-only JSON file containing passcode digests.
 
-From the repository root, build the image and its SBOM, then transfer the image
-directly to the Droplet. Install Docker and Syft on the build machine. Set
-`trial_droplet_ip` to the Droplet's public IPv4 address first.
+From the repository root, build the app, patched PostgreSQL and Caddy images
+with their SBOMs, then transfer all three images directly to the Droplet. Install
+Docker and Syft on the build machine. Set `trial_droplet_ip` to the Droplet's
+public IPv4 address first.
 
 ```bash
 bash deployment/scripts/build-release.sh sjhn-scheduler-trial:local \
   deployment/artifacts/sjhn-scheduler-trial.cdx.json && \
-  docker save sjhn-scheduler-trial:local | gzip | ssh "root@$trial_droplet_ip" 'gunzip | docker load'
+bash deployment/scripts/build-postgres-release.sh sjhn-postgres:17-alpine-security-20261205 \
+  deployment/artifacts/sjhn-postgres-17-alpine-security-20261205.cdx.json && \
+  bash deployment/scripts/build-caddy-release.sh sjhn-caddy:alpine-security-20261205 \
+  deployment/artifacts/sjhn-caddy-alpine-security-20261205.cdx.json && \
+  docker save sjhn-scheduler-trial:local sjhn-postgres:17-alpine-security-20261205 \
+  sjhn-caddy:alpine-security-20261205 | gzip | \
+  ssh "root@$trial_droplet_ip" 'gunzip | docker load'
 ssh "root@$trial_droplet_ip" 'install -d -m 700 /opt/sjhn-scheduler'
 tar -C deployment -cf - compose.trial.yaml Caddyfile scripts/deploy.sh scripts/verify-https.sh |
   ssh "root@$trial_droplet_ip" 'tar -xf - -C /opt/sjhn-scheduler'
@@ -55,9 +62,12 @@ database password, release image and database volume. To rotate the trial passco
 and invalidate existing sessions, update the digest and `TRIAL_AUTH_SECRET`
 and redeploy.
 
-For each release, use a versioned image tag or digest and keep the previous image
-reference for recovery. Run the same deploy script for every release. It validates
-Compose and Caddy, waits for container health, reloads the Caddyfile, and then
+Set `SCHEDULER_POSTGRES_IMAGE` and `SCHEDULER_CADDY_IMAGE` in `.env.trial` to the
+tags you transferred, or keep the default patched tags. The deploy script checks
+that both images are loaded before starting. For each release, use versioned
+image tags and keep the previous tags for recovery. Run the same deploy script
+for every release. It validates Compose and Caddy, waits for container health,
+reloads the Caddyfile, and then
 checks the HTTP redirect and trusted HTTPS from the deployment host. Run
 `bash deployment/scripts/verify-https.sh <hostname>` from outside the Droplet to
 verify public access. Keep Caddy's `caddy-data` volume across releases so it can
@@ -132,12 +142,20 @@ tokens in Git.
 ```bash
 bash deployment/scripts/build-release.sh ghcr.io/YOUR-OWNER/sjhn-scheduler:RELEASE \
   deployment/artifacts/sjhn-scheduler-RELEASE.cdx.json && \
+bash deployment/scripts/build-postgres-release.sh \
+  sjhn-postgres:17-alpine-security-20261205 \
+  deployment/artifacts/sjhn-postgres-17-alpine-security-20261205.cdx.json && \
+  bash deployment/scripts/build-caddy-release.sh \
+  sjhn-caddy:alpine-security-20261205 \
+  deployment/artifacts/sjhn-caddy-alpine-security-20261205.cdx.json && \
   docker push ghcr.io/YOUR-OWNER/sjhn-scheduler:RELEASE
 ```
 
 The script builds the Linux/amd64 runner image and inventories it directly by
-its Docker image ID. Keep the CycloneDX 1.6 JSON file with the release, and
-record the registry manifest digest after the push for deployment using
+its Docker image ID. PostgreSQL stays on major version 17 and updates packages
+in the pinned Alpine base. Keep all three CycloneDX 1.6 JSON files with the release.
+Transfer the PostgreSQL and Caddy images to the deployment host or publish them
+to a registry you control. Record the app registry manifest digest after the push for deployment using
 `registry/image@sha256:...`. To scan the resulting SBOM, run
 `grype sbom:deployment/artifacts/sjhn-scheduler-RELEASE.cdx.json`.
 
@@ -151,10 +169,11 @@ development `.env` or publish secrets in Terraform state/user-data.
 Generate POSTGRES_PASSWORD and AUTH_SECRET independently using `openssl rand -hex 32`.
 Use a hexadecimal database password so the connection URI needs no URL escaping.
 Keep that password unchanged after initialization; changing the environment alone
-does not change a password in an existing PostgreSQL volume. Set a real image digest,
-Google credentials, bootstrap administrator email and existing certificate-contact
-email. For a private image, authenticate the server to the registry with a read-only
-pull token stored in a protected Docker credential store.
+does not change a password in an existing PostgreSQL volume. Set a real app image
+digest, the transferred PostgreSQL and Caddy image tags, Google credentials,
+bootstrap administrator email and existing certificate-contact email. For a
+private app image, authenticate the server to the registry with a read-only pull
+token stored in a protected Docker credential store.
 
 In Coolcom DNS create an A record for `rota` pointing to the Terraform IPv4 output
 (TTL 300 during setup). Leave other domain/mail records alone. Do not add an AAAA
@@ -174,7 +193,7 @@ invitations manual for the trial; outbound notification email is a later task.
 Run from `/opt/sjhn-scheduler` on the server:
 
 ```bash
-docker compose --env-file .env.production -f compose.production.yaml pull
+docker compose --env-file .env.production -f compose.production.yaml pull app
 bash scripts/deploy.sh production
 docker compose --env-file .env.production -f compose.production.yaml ps
 docker compose --env-file .env.production -f compose.production.yaml logs --tail=100 app proxy

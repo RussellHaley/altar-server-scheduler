@@ -53,7 +53,7 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
     return {
       slotId: slot.id,
       slotNumber: slot.slotNumber,
-      positionName: role.abbreviation === "VI" ? `Mitre / Crozier Bearer ${slot.slotNumber}` : positionLabel(slot),
+      positionName: role.abbreviation === "VI" ? `Vimpe ${slot.slotNumber}` : positionLabel(slot),
       assignmentId: slot.assignment?.id,
       assignedProfileId: slot.assignment?.profileId,
       assignedProfileName: slot.assignment ? `${slot.assignment.profile.firstName} ${slot.assignment.profile.lastName}` : undefined,
@@ -75,7 +75,9 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
     </nav>}</div>
     <MassPageEditor key={service.id} serviceId={service.id} editable={canEditRota(service.rota.state)}
       initialDetails={initialDetails}
-      liturgicalColor={service.liturgicalColor} cottaStyle={service.cottaStyle} savedProfiles={savedProfiles} heading={
+      liturgicalColor={service.liturgicalColor} cottaStyle={service.cottaStyle} savedProfiles={savedProfiles}
+      previous={previousMass ? { href: `/admin/services/${previousMass.id}`, help: `Open the previous Mass: ${massDate(previousMass.startsAt)} at ${massTime(previousMass.startsAt)}` } : undefined}
+      next={nextMass ? { href: `/admin/services/${nextMass.id}`, help: `Open the next Mass: ${massDate(nextMass.startsAt)} at ${massTime(nextMass.startsAt)}` } : undefined} heading={
       <header className="mass-admin-heading">
         <div className="mass-colour-summary" data-liturgical-colour={liturgicalColour(service.liturgicalColor)?.key}>
           <p className="eyebrow">{service.rota.name}</p>

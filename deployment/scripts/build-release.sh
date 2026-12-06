@@ -18,7 +18,7 @@ mkdir -p -- "$sbom_dir"
 work_dir=$(mktemp -d "$sbom_dir/.sbom.XXXXXXXX")
 trap 'rm -f -- "$work_dir/image-id" "$work_dir/release.cdx.json"; rmdir -- "$work_dir"' EXIT
 
-docker build --platform linux/amd64 --target runner --tag "$image_tag" \
+docker buildx build --no-cache-filter patched-base --platform linux/amd64 --target runner --tag "$image_tag" \
   --iidfile "$work_dir/image-id" "$app_dir"
 image_id=$(cat -- "$work_dir/image-id")
 syft scan "docker:$image_id" --platform linux/amd64 \

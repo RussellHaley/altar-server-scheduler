@@ -19,7 +19,7 @@ export function assignmentEligibility(
   return null;
 }
 
-export async function savePositionAssignment(tx: Prisma.TransactionClient, slotId: string, profileId: string, actorId: string) {
+export async function savePositionAssignment(tx: Prisma.TransactionClient, slotId: string, profileId: string, actorId: string, replacedSlots = [slotId]) {
   const position = await tx.positionSlot.findUnique({ where: { id: slotId }, select: { serviceId: true } });
   if (!position) throw new AssignmentValidationError("This position no longer exists. Refresh the page.");
   // Serialize changes for a Mass so simultaneous submissions cannot give one server two positions.
@@ -38,7 +38,7 @@ export async function savePositionAssignment(tx: Prisma.TransactionClient, slotI
   if (issue === "UNAVAILABLE") throw new AssignmentValidationError("This server is unavailable for this Mass. Choose another server.", slot.serviceId);
   if (issue === "MASS_CANCELLED") throw new AssignmentValidationError("This Mass has been cancelled.", slot.serviceId);
   const duplicate = await tx.assignment.findFirst({
-    where: { profileId, slotId: { not: slot.id }, slot: { state: "ASSIGNED", service: { startsAt: slot.service.startsAt, cancelledAt: null, rota: { state: { notIn: ["CANCELLED", "REPLACED"] } } } } },
+    where: { profileId, slotId: { notIn: replacedSlots }, slot: { state: "ASSIGNED", service: { startsAt: slot.service.startsAt, cancelledAt: null, rota: { state: { notIn: ["CANCELLED", "REPLACED"] } } } } },
     include: { slot: { include: { requirement: { include: { role: true } } } } },
   });
   if (duplicate) {

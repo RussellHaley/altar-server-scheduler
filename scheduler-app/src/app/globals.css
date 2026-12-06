@@ -775,6 +775,9 @@ html:has(.mass-admin-page .mass-save-bar) {
 .mass-save-status { min-width: 0; text-align: end; }
 .mass-save-status:empty { display: none; }
 .mass-save-actions { display: flex; align-items: stretch; gap: 8px; flex-shrink: 0; }
+.mass-save-navigation { display: flex; flex-wrap: wrap; gap: 8px; }
+.mass-save-navigation > a { display: inline-flex; align-items: center; justify-content: center; min-height: var(--control-height); padding: 8px 12px; border: 1px solid var(--brand-border); border-radius: 3px; text-decoration: none; }
+.mass-save-navigation > a:hover { background: var(--brand-cream); border-color: var(--brand-burgundy); }
 .mass-save-actions > button[type="submit"] { min-width: 100px; }
 .mass-save-inner .form-error { color: var(--brand-burgundy); }
 @media (min-width: 761px) {
@@ -790,6 +793,7 @@ html:has(.mass-admin-page .mass-save-bar) {
   .mass-save-controls { width: 100%; flex-direction: column; align-items: stretch; gap: 6px; }
   .mass-save-status { text-align: start; }
   .mass-save-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mass-save-navigation { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mass-save-actions > button { padding-inline: 8px; }
   .mass-save-actions > button[type="submit"] { min-width: 0; }
 }

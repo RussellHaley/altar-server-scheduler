@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useActionState, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { extendedTorchbearerCount } from "../../prisma/staffing-rules";
 import { saveMassPage } from "@/app/actions";
 import { cottaStyleOption } from "@/lib/mass-appearance-options";
@@ -11,6 +12,9 @@ import { useSaveFeedback } from "./save-feedback";
 import { submitControlledForm } from "./controlled-form";
 import { DialogCloseButton } from "./dialog-close-button";
 import { afterDialogExit, busyDialogProps } from "./dialog-behavior";
+import { LoadingLink } from "./loading-link";
+
+type MassNavigation = { href: string; help: string };
 
 export type MassDetailsDraft = { name: string; date: string; time: string; templateId: string };
 type AssignmentDraft = { slotId: string; profileId: string | null; expectedProfileId: string | null; movedFrom?: string };
@@ -34,7 +38,7 @@ export function useMassPageEditor() {
   return editor;
 }
 
-export function MassPageEditor({ serviceId, editable, initialDetails, liturgicalColor, cottaStyle, savedProfiles, heading, children }: {
+export function MassPageEditor({ serviceId, editable, initialDetails, liturgicalColor, cottaStyle, savedProfiles, heading, children, previous, next }: {
   serviceId: string;
   editable: boolean;
   initialDetails: MassDetailsDraft;
@@ -43,7 +47,10 @@ export function MassPageEditor({ serviceId, editable, initialDetails, liturgical
   savedProfiles: Record<string, string>;
   children: ReactNode;
   heading: ReactNode;
+  previous?: MassNavigation;
+  next?: MassNavigation;
 }) {
+  const router = useRouter();
   const initialColour = liturgicalColour(liturgicalColor)?.key ?? "";
   const initialCotta = cottaStyleOption(cottaStyle)?.value ?? "";
   const [colour, setColour] = useState<string>();
@@ -53,6 +60,7 @@ export function MassPageEditor({ serviceId, editable, initialDetails, liturgical
   const [assignments, setAssignments] = useState<Record<string, AssignmentDraft>>({});
   const [state, action, pending] = useActionState(saveMassPage, { success: false, message: "" });
   const [discardedResult, setDiscardedResult] = useState<typeof state>();
+  const [pendingNavigation, setPendingNavigation] = useState<string>();
   const footer = useSaveFeedback<HTMLFormElement>(state);
   const footerControls = useRef<HTMLDivElement>(null);
   const discardDialog = useRef<HTMLDialogElement>(null);
@@ -143,9 +151,19 @@ export function MassPageEditor({ serviceId, editable, initialDetails, liturgical
     const dialog = discardDialog.current;
     if (pending || !dialog?.open) return;
     dialog.close();
+    const destination = pendingNavigation;
+    setPendingNavigation(undefined);
     clearDrafts();
     setDiscardedResult(state);
     afterDialogExit(dialog, () => footerControls.current?.focus({ preventScroll: true }));
+    if (destination) router.push(destination);
+  }
+
+  function handleNavigation(event: React.MouseEvent<HTMLAnchorElement>, href: string) {
+    if (!dirty || pending) return;
+    event.preventDefault();
+    setPendingNavigation(href);
+    discardDialog.current?.showModal();
   }
 
   const result = discardedResult === state ? undefined : state;
@@ -187,6 +205,10 @@ export function MassPageEditor({ serviceId, editable, initialDetails, liturgical
           </div>
           <p className="visually-hidden" role="status">{!dirty && discardedResult === state ? "Changes discarded." : ""}</p>
           <div className="mass-save-actions">
+            {(previous || next) && <nav className="mass-save-navigation" aria-label="Mass navigation">
+              {previous && <LoadingLink href={previous.href} pendingLabel="Opening…" help={previous.help} onClick={(event) => handleNavigation(event, previous.href)}>← Previous Mass</LoadingLink>}
+              {next && <LoadingLink href={next.href} pendingLabel="Opening…" help={next.help} onClick={(event) => handleNavigation(event, next.href)}>Next Mass →</LoadingLink>}
+            </nav>}
             <button type="button" className="quiet-button quiet-button-navy" disabled={!dirty || pending}
               aria-haspopup="dialog" aria-controls={discardId} onClick={() => discardDialog.current?.showModal()}>Discard Changes</button>
             <button type="submit" disabled={!dirty || pending} aria-busy={pending}><PendingButtonContent pending={pending} pendingLabel="Saving…">Save</PendingButtonContent></button>

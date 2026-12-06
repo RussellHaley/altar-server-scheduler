@@ -2,7 +2,7 @@ name: sjhn-scheduler-production
 
 services:
   db:
-    image: postgres:17-alpine
+    image: ${SCHEDULER_POSTGRES_IMAGE:-sjhn-postgres:17-alpine-security-20261205}
     restart: unless-stopped
     environment:
       POSTGRES_DB: scheduler
@@ -51,7 +51,7 @@ services:
     networks: [database, web]
 
   proxy:
-    image: caddy:2-alpine
+    image: ${SCHEDULER_CADDY_IMAGE:-sjhn-caddy:alpine-security-20261205}
     restart: unless-stopped
     environment:
       SCHEDULER_HOSTNAME: ${SCHEDULER_HOSTNAME:?Set the scheduler hostname}
