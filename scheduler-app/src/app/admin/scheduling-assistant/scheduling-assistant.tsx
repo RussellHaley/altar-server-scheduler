@@ -6,7 +6,7 @@ import { LoadingLink } from "@/components/loading-link";
 import { PendingButtonContent } from "@/components/pending-button-content";
 import { TextField } from "@/components/text-field";
 import { inputPlaceholders } from "@/lib/input-placeholders";
-import { maxChatQuestionLength, type ChatFeedbackReference, type MassSearchAnswer, type SchedulerChatReply } from "@/lib/scheduler-chat";
+import { maxChatQuestionLength, type ChatFeedbackReference, type ChatReport, type MassSearchAnswer, type SchedulerChatReply } from "@/lib/scheduler-chat";
 import { ReplyFeedback } from "./reply-feedback";
 import styles from "./scheduling-assistant.module.css";
 
@@ -14,20 +14,35 @@ type Turn = { question: string; reply?: SchedulerChatReply; error?: string; feed
 
 function MassResults({ answer }: { answer: MassSearchAnswer }) {
   const scope = answer.includesUnpublished ? "Published and unpublished rotas" : "Published rotas";
-  const filter = answer.cotta ? ` · ${answer.cotta} cotta` : "";
   const summary = answer.total === 0 ? "No matching Masses." : `${answer.total} ${answer.total === 1 ? "Mass" : "Masses"} found.`;
   return <>
-    <p>{summary} {answer.range} · {scope}{filter}</p>
+    <p>{summary} {[answer.range, scope, ...answer.filters].join(" · ")}</p>
     {answer.masses.length > 0 && <ul className="plain-list">
       {answer.masses.map((mass) => <li key={mass.href}>
         <div>
           <LoadingLink href={mass.href} pendingLabel="Opening Mass…">{mass.name}</LoadingLink>
           <div>{mass.date} · {mass.time}</div>
-          <small>{mass.state}{mass.cotta ? ` · ${mass.cotta} cotta` : ""}</small>
+          <small>{mass.details.join(" · ")}</small>
         </div>
       </li>)}
     </ul>}
     {answer.total > answer.masses.length && <p>Showing the first {answer.masses.length} Masses. Ask for a shorter date range to narrow the list.</p>}
+  </>;
+}
+
+function ReportResults({ answer }: { answer: ChatReport }) {
+  return <>
+    <p><strong>{answer.summary}</strong>{answer.context && <> · {answer.context}</>}</p>
+    {answer.rows.length > 0 && <ul className="plain-list">
+      {answer.rows.map((row) => <li key={row.key}>
+        <div>
+          {row.href ? <LoadingLink href={row.href} pendingLabel="Opening…">{row.label}</LoadingLink> : row.label}
+          {row.details?.map((detail) => <div key={detail}><small>{detail}</small></div>)}
+        </div>
+      </li>)}
+    </ul>}
+    {answer.total > answer.rows.length && <p>Showing {answer.rows.length} of {answer.total} results.</p>}
+    {answer.note && <p>{answer.note}</p>}
   </>;
 }
 
@@ -74,25 +89,27 @@ export function SchedulingAssistant() {
   }
 
   return <section className="serving-panel" aria-label="Scheduling chat">
-    <p>Ask about Mass dates or cotta styles using fictional trial data. Keep personal details out of your question. Each question starts a new search.</p>
+    <p>Ask about Masses, staffing gaps, assignments, cover, serving coverage, rota status or roles. Keep personal details out of your question. Each question starts a new search.</p>
+    <p>Try “Which Masses need servers this weekend?” or “Who can cover Acolyte 1 at the 10 am Mass next Sunday?”</p>
     <div role="log" aria-label="Chat history">
       {turns.map((turn, index) => <div key={index} className={styles.turn}>
         <p><strong>You</strong></p>
         <p className={styles.question}>{turn.question}</p>
-        {(turn.reply || turn.error) && <div>
-          <p><strong>Assistant</strong></p>
+        {(turn.reply || turn.error) && <div className={styles.answer}>
+          <p><strong>Assistant response</strong></p>
           {turn.error && <p className="form-error">{turn.error}</p>}
           {turn.reply?.kind === "clarify" && <p>{turn.reply.message}</p>}
           {turn.reply?.kind === "masses" && <MassResults answer={turn.reply.answer} />}
+          {turn.reply?.kind === "report" && <ReportResults answer={turn.reply.answer} />}
           {turn.feedback && <ReplyFeedback reference={turn.feedback} />}
         </div>}
       </div>)}
     </div>
-    <form className="form" onSubmit={submit}>
-      <TextField multiline label="Question" rows={3} maxLength={maxChatQuestionLength} value={question}
+    <form className={`form ${styles.composer}`} onSubmit={submit}>
+      <TextField multiline label={turns.length ? "Ask another question" : "Ask a question"} rows={3} maxLength={maxChatQuestionLength} value={question}
         placeholder={inputPlaceholders.scheduleQuestion} onChange={(event) => setQuestion(event.target.value)} required />
       <label className={styles.scope}><Checkbox checked={includeUnpublished} disabled={pending} onChange={(event) => setIncludeUnpublished(event.target.checked)} /> Include Unpublished Rotas</label>
-      <p className="field-help" role="status">{pending ? "Checking Mass schedule…" : ""}</p>
+      <p className="field-help" role="status">{pending ? "Checking the schedule…" : ""}</p>
       <div className={styles.actions}>
         {turns.length > 0 && <button type="button" className="quiet-button" disabled={pending} onClick={() => setTurns([])}>Clear Chat</button>}
         {pending && <button type="button" className="quiet-button" onClick={() => active.current?.abort()}>Cancel</button>}

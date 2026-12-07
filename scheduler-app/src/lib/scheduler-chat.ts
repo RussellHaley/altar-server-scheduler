@@ -7,11 +7,20 @@ export type ChatFeedbackReference = { requestId: string; proof: string };
 export type MassSearchAnswer = {
   total: number;
   range: string;
-  cotta: string | null;
   includesUnpublished: boolean;
-  masses: { name: string; date: string; time: string; href: string; state: string; cotta: string | null }[];
+  filters: string[];
+  masses: { name: string; date: string; time: string; href: string; details: string[] }[];
+};
+
+export type ChatReport = {
+  summary: string;
+  context?: string;
+  note?: string;
+  total: number;
+  rows: { key: string; label: string; href?: string; details?: string[] }[];
 };
 
 export type SchedulerChatReply =
   | { kind: "masses"; answer: MassSearchAnswer }
+  | { kind: "report"; answer: ChatReport }
   | { kind: "clarify"; message: string };

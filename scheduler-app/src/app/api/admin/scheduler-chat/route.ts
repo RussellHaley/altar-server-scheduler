@@ -4,7 +4,7 @@ import { auth } from "@/auth";
 import { maxChatQuestionLength, type SchedulerChatReply } from "@/lib/scheduler-chat";
 import { chatFeedbackProof } from "@/lib/scheduler-chat/feedback-proof";
 import { schedulerChatEnabled, schedulerInference } from "@/lib/scheduler-chat/inference";
-import { answerMassQuestion, type MassSearchMetrics } from "@/lib/scheduler-chat/mass-search";
+import { answerSchedulerQuestion, type SchedulerSearchMetrics } from "@/lib/scheduler-chat/search";
 
 export const runtime = "nodejs";
 
@@ -32,11 +32,11 @@ export async function POST(request: Request) {
   }
   const requestId = randomUUID();
   const started = performance.now();
-  const metrics: MassSearchMetrics = { category: "unclassified", inferenceCalls: 0, schedulerCalls: 0, inputTokens: 0, outputTokens: 0 };
+  const metrics: SchedulerSearchMetrics = { category: "unclassified", inferenceCalls: 0, schedulerCalls: 0, inputTokens: 0, outputTokens: 0 };
   const accountId = session.user.id;
   const inference = schedulerInference();
   function respond(status: number, outcome: string, body: SchedulerChatReply | { error: string }, errorType?: string) {
-    const { requestSummary = "No validated Mass lookup", ...requestMetrics } = metrics;
+    const { requestSummary = "No validated scheduler lookup", ...requestMetrics } = metrics;
     console.info(JSON.stringify({
       event: "scheduler_chat_request", timestamp: new Date().toISOString(), requestId, accountId,
       provider: inference?.provider ?? null, model: inference?.model ?? null,
@@ -91,8 +91,8 @@ export async function POST(request: Request) {
   const timeout = AbortSignal.timeout(timeoutMs);
   const signal = AbortSignal.any([request.signal, timeout]);
   try {
-    const reply = await answerMassQuestion({ ...input.data, inference, signal, metrics });
-    return respond(200, reply.kind === "masses" ? "completed" : "clarification", reply);
+    const reply = await answerSchedulerQuestion({ ...input.data, inference, signal, metrics });
+    return respond(200, reply.kind === "clarify" ? "clarification" : "completed", reply);
   } catch (error) {
     if (request.signal.aborted) return respond(499, "cancelled", { error: "Search cancelled." });
     if (timeout.aborted) return respond(504, "timed_out", { error: "The search timed out. Try again." });

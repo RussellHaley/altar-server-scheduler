@@ -15,16 +15,17 @@ function paginate<T>(rows: T[], { cursor, limit = 50 }: Page) {
   return { items: rows.slice(offset, offset + limit), total: rows.length, nextCursor: offset + limit < rows.length ? String(offset + limit) : null };
 }
 
-function massRange(input: Range): Prisma.ServiceWhereInput {
+export function massRange(input: Range): Prisma.ServiceWhereInput {
   return {
     startsAt: rangeInstants(input.from, input.to), rotaId: input.rotaId,
     rota: { state: input.includeUnpublished ? { in: [...liveRotaStates] } : "PUBLISHED" },
   };
 }
 
-export async function listRotas(input: Range) {
+export async function listRotas(input: Range & { states?: readonly (typeof liveRotaStates)[number][] }) {
   rangeInstants(input.from, input.to);
-  const rotas = await prisma.rota.findMany({ where: { startDate: { lte: new Date(input.to) }, endDate: { gte: new Date(input.from) } },
+  const rotas = await prisma.rota.findMany({ where: { startDate: { lte: new Date(input.to) }, endDate: { gte: new Date(input.from) },
+    state: input.states ? { in: [...input.states] } : undefined },
     orderBy: [{ startDate: "asc" }, { id: "asc" }] });
   return paginate(rotas.map((rota) => ({ id: rota.id, name: rota.name, from: utcDateKey(rota.startDate), to: utcDateKey(rota.endDate), state: rota.state })), input);
 }
@@ -49,16 +50,35 @@ async function rangeData(input: Range) {
   return { masses, profiles: await loadProfiles(prisma, startsAt) };
 }
 
-export async function listStaffingGaps(input: Range) {
+export async function listStaffingGaps(input: Range & { requiredOnly?: boolean; now?: Date }) {
   const { masses, profiles } = await rangeData({ ...input, includeUnpublished: input.includeUnpublished ?? Boolean(input.rotaId) });
-  return paginate(masses.filter((mass) => mass.startsAt > new Date()).map((mass) => staffingSummary(mass, profiles))
-    .filter(({ open, needsCover, staffing, clergy }) => open.length || needsCover.length || staffing.missing || clergy.filled < clergy.total), input);
+  const now = input.now ?? new Date();
+  return paginate(masses.filter((mass) => mass.startsAt > now).map((mass) => staffingSummary(mass, profiles))
+    .filter(({ open, needsCover, staffing, clergy }) => input.requiredOnly
+      ? staffing.severity === "error"
+      : open.length || needsCover.length || staffing.missing || clergy.filled < clergy.total), input);
 }
 
-export async function getServingCoverage(input: Range & { roleScope?: "servers" | "clergy" }) {
+export async function getServingCoverage(input: Range & {
+  roleScope?: "servers" | "clergy";
+  filter?: "eligible_unassigned" | "assigned" | "upcoming_assigned";
+  order?: "most_recorded" | "most_upcoming";
+  now?: Date;
+}) {
   const { masses, profiles } = await rangeData(input);
-  const report = servingCoverage(masses, profiles, input.roleScope ?? "servers", new Date())
-    .sort((a, b) => Number(b.pastStatus === "ELIGIBLE_UNASSIGNED") - Number(a.pastStatus === "ELIGIBLE_UNASSIGNED") || a.name.localeCompare(b.name));
+  const report = servingCoverage(masses, profiles, input.roleScope ?? "servers", input.now ?? new Date())
+    .filter((row) => {
+      if (input.filter === "eligible_unassigned") return row.pastStatus === "ELIGIBLE_UNASSIGNED";
+      if (input.filter === "assigned") return row.creditedPast > 0;
+      if (input.filter === "upcoming_assigned") return row.upcomingAssigned > 0;
+      return true;
+    })
+    .sort((a, b) => {
+      const priority = input.order === "most_recorded" ? b.creditedPast - a.creditedPast
+        : input.order === "most_upcoming" ? b.upcomingAssigned - a.upcomingAssigned
+        : Number(b.pastStatus === "ELIGIBLE_UNASSIGNED") - Number(a.pastStatus === "ELIGIBLE_UNASSIGNED");
+      return priority || a.name.localeCompare(b.name);
+    });
   return { basis: "Recorded assignments. Historical opportunities use current qualifications and recurring availability, plus recorded blocks.", ...paginate(report, input) };
 }
 
@@ -83,8 +103,11 @@ export async function listRoles() {
   return { items: roles.map(({ abbreviation, name }) => ({ code: abbreviation, name })) };
 }
 
-export async function eligibleServers(input: Page & { slotId: string }) {
-  const [mass] = await loadMasses(prisma, { slots: { some: { id: input.slotId } } });
+export async function eligibleServers(input: Page & { slotId: string; scope?: Range }) {
+  const [mass] = await loadMasses(prisma, {
+    ...(input.scope ? massRange(input.scope) : {}),
+    slots: { some: { id: input.slotId } },
+  });
   const slot = mass?.slots.find(({ id }) => id === input.slotId);
   if (!slot || !canEditRota(mass.rota.state) || mass.startsAt <= new Date() || mass.cancelledAt || slot.state === "CANCELLED") {
     throw new Error("Choose a position at an upcoming, active Mass.");

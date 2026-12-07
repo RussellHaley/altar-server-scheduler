@@ -5,7 +5,7 @@ type TokenUsage = { inputTokens: number | null; outputTokens: number | null };
 type InferenceRequest = {
   instructions: string;
   question: string;
-  tool: { name: string; description: string; parameters: Record<string, unknown> };
+  tools: { name: string; description: string; parameters: Record<string, unknown> }[];
   signal: AbortSignal;
   onTokenUsage: (usage: TokenUsage) => void;
 };
@@ -33,13 +33,13 @@ export function schedulerInference(): SchedulerInference | null {
   return {
     provider: "gab",
     model,
-    async toolCall({ instructions, question, tool, signal, onTokenUsage }) {
+    async toolCall({ instructions, question, tools, signal, onTokenUsage }) {
       const body: OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming & { web_search: boolean } = {
         model,
         store: false,
         web_search: false,
         messages: [{ role: "system", content: instructions }, { role: "user", content: question }],
-        tools: [{ type: "function", function: tool }],
+        tools: tools.map((tool) => ({ type: "function", function: tool })),
         tool_choice: "auto",
         parallel_tool_calls: false,
         max_tokens: 350,

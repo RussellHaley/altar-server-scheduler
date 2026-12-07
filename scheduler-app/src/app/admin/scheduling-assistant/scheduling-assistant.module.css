@@ -26,46 +26,66 @@ label.scope {
   gap: 8px;
 }
 
-.feedback {
-  max-inline-size: 36rem;
-  margin-block: 12px 4px;
-  padding-block-start: 12px;
-  border-block-start: 1px solid var(--brand-border);
+.answer {
+  margin-block-start: 12px;
+  padding-inline-start: 12px;
+  border-inline-start: 2px solid var(--brand-navy);
 }
 
-.feedback legend {
-  margin-block-end: var(--field-gap);
-  font-weight: 600;
+.composer {
+  padding: 16px;
+  background: var(--brand-ivory);
+  border: 1px solid var(--brand-border);
+}
+
+.feedback {
+  margin-block-start: 4px;
 }
 
 .feedbackChoices {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--field-gap);
+  align-items: center;
+  gap: 4px;
 }
 
-.feedbackChoices button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+.feedbackChoices button[data-rating] {
+  inline-size: var(--control-height);
+  padding: 0;
+  border-color: transparent;
+}
+
+.feedbackChoices button[data-rating] svg {
+  inline-size: 16px;
+  block-size: 16px;
 }
 
 .feedbackChoices button[data-rating="DOWN"] svg {
   transform: rotate(180deg);
 }
 
-.feedbackChoices button[aria-pressed="true"]:not(:disabled) {
-  color: var(--brand-white);
-  background-color: var(--brand-navy);
+.feedbackChoices button[data-rating][aria-pressed="true"] {
+  color: var(--brand-navy);
+  background-color: var(--brand-cream);
+  border-color: var(--brand-navy);
 }
 
-.feedbackFooter {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--field-gap);
+.feedbackChoices .commentLink {
+  margin-inline: 4px;
+  color: var(--brand-navy);
+  text-transform: none;
+  letter-spacing: normal;
 }
 
-.feedbackFooter button {
-  margin-inline-start: auto;
+.feedbackStatus,
+.feedbackError {
+  font-size: 14px;
+}
+
+.feedbackStatus {
+  color: var(--brand-navy);
+}
+
+.feedbackError {
+  color: var(--status-error);
 }
