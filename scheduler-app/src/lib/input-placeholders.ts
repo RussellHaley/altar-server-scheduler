@@ -9,4 +9,5 @@ export const inputPlaceholders = {
   massName: "e.g. Sunday Mass",
   rotaName: "e.g. Advent rota",
   availabilityNote: "e.g. Away on holiday",
+  scheduleQuestion: "Which Masses are Lace this month?",
 } as const;

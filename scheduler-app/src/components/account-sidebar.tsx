@@ -26,7 +26,7 @@ function SidebarLink({ href, current, icon, label, notificationCount }: { href: 
   </Link>;
 }
 
-export function AccountSidebar({ isAdministrator, pendingApprovalCount = 0, appVersion }: { isAdministrator: boolean; pendingApprovalCount?: number; appVersion: string }) {
+export function AccountSidebar({ isAdministrator, pendingApprovalCount = 0, schedulingAssistantEnabled = false, appVersion }: { isAdministrator: boolean; pendingApprovalCount?: number; schedulingAssistantEnabled?: boolean; appVersion: string }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -51,6 +51,7 @@ export function AccountSidebar({ isAdministrator, pendingApprovalCount = 0, appV
         {isAdministrator && <nav className="sidebar-links sidebar-admin-links" aria-label="Administration" onClick={closeCurrentLink}>
           <h2 className="sidebar-group-heading" aria-label="Administration" data-tooltip="Administration">Admin</h2>
           <SidebarLink href="/admin/rota" current={pathname.startsWith("/admin/rota") || pathname.startsWith("/admin/services")} icon="list" label="Rotas & Masses" />
+          {schedulingAssistantEnabled && <SidebarLink href="/admin/scheduling-assistant" current={pathname === "/admin/scheduling-assistant"} icon="chat" label="Scheduling Assistant" />}
           <SidebarLink href="/admin/scheduling-batches" current={pathname.startsWith("/admin/scheduling-batches")} icon="availability" label="Approvals" notificationCount={pendingApprovalCount} />
           <SidebarLink href="/admin/calendar" current={pathname.startsWith("/admin/calendar")} icon="calendar" label="Calendar" />
           <SidebarLink href="/admin/servers" current={pathname.startsWith("/admin/servers")} icon="people" label="Servers" />

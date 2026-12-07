@@ -12,6 +12,7 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { mcpConfiguration } from "@/lib/mcp/auth";
 import { AdminApprovalNotice } from "@/components/admin-approval-notice";
+import { schedulerChatEnabled } from "@/lib/scheduler-chat/inference";
 
 export const metadata: Metadata = {
   title: "Guild of Saint Stephen · Altar Server Scheduler",
@@ -26,5 +27,5 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const pendingBatchCount = session?.user?.isAdministrator && configuration ? await prisma.schedulingBatch.count({
     where: { actorId: session.user.id, environment: configuration.environment, rejectedAt: null, appliedAt: null, expiresAt: { gt: new Date() } },
   }) : 0;
-  return <html lang="en"><body><PageLoadingProvider><GuildHeader homeHref={session?.user?.id ? "/account" : "/signin"} /><div className="site-page-layout">{session?.user?.id ? <div className="workspace"><AccountSidebar isAdministrator={Boolean(session.user.isAdministrator)} pendingApprovalCount={pendingBatchCount} appVersion={appVersion} /><div className="workspace-content">{pendingBatchCount > 0 && <AdminApprovalNotice count={pendingBatchCount} />}{children}</div></div> : children}</div>{session?.user?.id && <VolunteerDialog />}<MassWithdrawalDialog /><InteractionTooltips /><ButtonRipples />{process.env.NODE_ENV === "development" && <AccordionDiagnostics />}</PageLoadingProvider></body></html>;
+  return <html lang="en"><body><PageLoadingProvider><GuildHeader homeHref={session?.user?.id ? "/account" : "/signin"} /><div className="site-page-layout">{session?.user?.id ? <div className="workspace"><AccountSidebar isAdministrator={Boolean(session.user.isAdministrator)} pendingApprovalCount={pendingBatchCount} schedulingAssistantEnabled={schedulerChatEnabled()} appVersion={appVersion} /><div className="workspace-content">{pendingBatchCount > 0 && <AdminApprovalNotice count={pendingBatchCount} />}{children}</div></div> : children}</div>{session?.user?.id && <VolunteerDialog />}<MassWithdrawalDialog /><InteractionTooltips /><ButtonRipples />{process.env.NODE_ENV === "development" && <AccordionDiagnostics />}</PageLoadingProvider></body></html>;
 }

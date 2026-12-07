@@ -1,0 +1,71 @@
+.turn {
+  padding-block: 12px;
+  margin-block-end: 12px;
+  border-block-end: 1px solid var(--brand-border);
+}
+
+.turn p {
+  margin-block: 0 6px;
+}
+
+.question {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+label.scope {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.feedback {
+  max-inline-size: 36rem;
+  margin-block: 12px 4px;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--brand-border);
+}
+
+.feedback legend {
+  margin-block-end: var(--field-gap);
+  font-weight: 600;
+}
+
+.feedbackChoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--field-gap);
+}
+
+.feedbackChoices button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.feedbackChoices button[data-rating="DOWN"] svg {
+  transform: rotate(180deg);
+}
+
+.feedbackChoices button[aria-pressed="true"]:not(:disabled) {
+  color: var(--brand-white);
+  background-color: var(--brand-navy);
+}
+
+.feedbackFooter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--field-gap);
+}
+
+.feedbackFooter button {
+  margin-inline-start: auto;
+}

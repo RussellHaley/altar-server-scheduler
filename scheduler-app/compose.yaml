@@ -29,6 +29,10 @@ services:
       AUTH_DEV_MODE: "true"
       AUTH_DEV_EMAIL: russ.haley@gmail.com
       ADMIN_EMAILS: russ.haley@gmail.com
+      SCHEDULER_CHAT_ENABLED: ${SCHEDULER_CHAT_ENABLED:-false}
+      SCHEDULER_CHAT_MODEL: ${SCHEDULER_CHAT_MODEL:-arya}
+      SCHEDULER_CHAT_LOG_SUMMARY: ${SCHEDULER_CHAT_LOG_SUMMARY:-true}
+      GAB_API_KEY: ${GAB_API_KEY:-}
     ports:
       - "3000:3000"
     depends_on:
