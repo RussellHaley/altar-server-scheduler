@@ -1,0 +1,143 @@
+.review {
+  display: grid;
+  gap: 16px;
+}
+
+.review > section[id] {
+  scroll-margin-block-start: 16px;
+}
+
+.overview {
+  padding: 16px 20px;
+}
+
+.totals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.totals dt {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.totals dd {
+  margin: 0;
+  color: var(--brand-navy);
+  font-size: 1.65rem;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+
+.shortcuts:not(:empty) {
+  margin-block-start: 12px;
+  border-block-start: 1px solid var(--brand-border);
+}
+
+.shortcuts a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--control-height);
+}
+
+.rows,
+.assignments {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.row {
+  padding-block: 12px;
+}
+
+.row + .row {
+  border-block-start: 1px solid var(--brand-border);
+}
+
+.row h3,
+.when {
+  margin: 0;
+}
+
+.row h3 {
+  color: var(--brand-navy);
+  font-size: 1.06rem;
+}
+
+.when {
+  font-size: 0.93rem;
+}
+
+.assignments > li {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1fr) minmax(0, 2fr);
+  gap: 0 12px;
+  padding-block: 4px;
+  overflow-wrap: anywhere;
+}
+
+.assignments > li > small {
+  grid-column: 2;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  margin: 8px 0 0;
+}
+
+.facts div {
+  min-inline-size: 0;
+}
+
+.facts dt {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.unchanged > .rows {
+  padding-inline: 20px;
+}
+
+.issues > li + li {
+  margin-block-start: 8px;
+}
+
+.reference {
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.reference summary {
+  cursor: pointer;
+}
+
+@media (max-width: 600px) {
+  .totals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .assignments > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .assignments > li > small {
+    grid-column: 1;
+  }
+}

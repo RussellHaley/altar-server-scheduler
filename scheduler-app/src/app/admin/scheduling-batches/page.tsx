@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { auth } from "@/auth";
 import { LoadingLink } from "@/components/loading-link";
+import { activeBatchFilter } from "@/lib/mcp/active-batches";
 import { mcpConfiguration } from "@/lib/mcp/auth";
 import { massDate, massTime } from "@/lib/parish-time";
 import { prisma } from "@/lib/prisma";
@@ -22,7 +23,7 @@ export default async function SchedulingApprovalsPage() {
   const configuration = mcpConfiguration();
   if (!configuration || !session?.user?.id || !session.user.isAdministrator) notFound();
   const batches = await prisma.schedulingBatch.findMany({
-    where: { actorId: session.user.id, environment: configuration.environment, rejectedAt: null, appliedAt: null, expiresAt: { gt: new Date() } },
+    where: activeBatchFilter(session.user.id, configuration.environment),
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     select: { id: true, operation: true, createdAt: true, expiresAt: true, approvedAt: true, preview: true },
   });

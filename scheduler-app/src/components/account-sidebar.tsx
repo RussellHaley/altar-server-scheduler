@@ -11,22 +11,24 @@ import { logout } from "@/app/auth-actions";
 import { NavigationIcon } from "@/components/navigation-icon";
 
 type IconName = ComponentProps<typeof NavigationIcon>["name"];
-function SidebarItemContent({ icon, label }: { icon: IconName; label: string }) {
-  return <><NavigationIcon name={icon} /><span className="sidebar-link-label">{label}</span></>;
+function SidebarItemContent({ icon, label, notificationCount }: { icon: IconName; label: string; notificationCount?: number }) {
+  return <><NavigationIcon name={icon} /><span className="sidebar-link-label">
+    {label}
+    {notificationCount ? <span className="sidebar-notification-count" aria-hidden="true">{notificationCount}</span> : null}
+  </span></>;
 }
-function SidebarLinkContent({ icon, label }: { icon: IconName; label: string }) {
+function SidebarLinkContent({ icon, label, notificationCount }: { icon: IconName; label: string; notificationCount?: number }) {
   const { pending } = useLinkStatus();
-  return <><SidebarItemContent icon={icon} label={label} />{pending && <><NavigationLoadingFeedback label={`Loading ${label}…`} /><ButtonSpinner className="sidebar-loading-spinner" /><span className="visually-hidden" role="status">Loading {label}…</span></>}</>;
+  return <><SidebarItemContent icon={icon} label={label} notificationCount={notificationCount} />{pending && <><NavigationLoadingFeedback label={`Loading ${label}…`} /><ButtonSpinner className="sidebar-loading-spinner" /><span className="visually-hidden" role="status">Loading {label}…</span></>}</>;
 }
 function SidebarLink({ href, current, icon, label, notificationCount }: { href: string; current?: boolean; icon: IconName; label: string; notificationCount?: number }) {
   const detail = notificationCount ? `${notificationCount} to check` : undefined;
   return <Link className="sidebar-item sidebar-action" href={href} data-tooltip={detail ? `${label} · ${detail}` : label} aria-label={detail ? `${label}, ${detail}` : undefined} aria-current={current ? "page" : undefined}>
-    <SidebarLinkContent icon={icon} label={label} />
-    {notificationCount ? <span className="sidebar-notification-count" aria-hidden="true">{notificationCount}</span> : null}
+    <SidebarLinkContent icon={icon} label={label} notificationCount={notificationCount} />
   </Link>;
 }
 
-export function AccountSidebar({ isAdministrator, pendingApprovalCount = 0, appVersion }: { isAdministrator: boolean; pendingApprovalCount?: number; appVersion: string }) {
+export function AccountSidebar({ isAdministrator, pendingApprovalCount = 0, schedulingAssistantEnabled = false, appVersion }: { isAdministrator: boolean; pendingApprovalCount?: number; schedulingAssistantEnabled?: boolean; appVersion: string }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -51,6 +53,7 @@ export function AccountSidebar({ isAdministrator, pendingApprovalCount = 0, appV
         {isAdministrator && <nav className="sidebar-links sidebar-admin-links" aria-label="Administration" onClick={closeCurrentLink}>
           <h2 className="sidebar-group-heading" aria-label="Administration" data-tooltip="Administration">Admin</h2>
           <SidebarLink href="/admin/rota" current={pathname.startsWith("/admin/rota") || pathname.startsWith("/admin/services")} icon="list" label="Rotas & Masses" />
+          {schedulingAssistantEnabled && <SidebarLink href="/admin/scheduling-assistant" current={pathname === "/admin/scheduling-assistant"} icon="chat" label="Scheduling Assistant" />}
           <SidebarLink href="/admin/scheduling-batches" current={pathname.startsWith("/admin/scheduling-batches")} icon="availability" label="Approvals" notificationCount={pendingApprovalCount} />
           <SidebarLink href="/admin/calendar" current={pathname.startsWith("/admin/calendar")} icon="calendar" label="Calendar" />
           <SidebarLink href="/admin/servers" current={pathname.startsWith("/admin/servers")} icon="people" label="Servers" />

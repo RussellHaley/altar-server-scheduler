@@ -39,6 +39,11 @@ enum InvitationType {
   MINOR_MATURATION
 }
 
+enum ChatFeedbackRating {
+  UP
+  DOWN
+}
+
 model UserAccount {
   id                           String                 @id @default(cuid())
   email                        String                 @unique
@@ -55,6 +60,7 @@ model UserAccount {
   invitationsUsed              EnrollmentInvitation[] @relation("InvitationUsedBy")
   availabilityOverridesCreated AvailabilityOverride[]
   serviceUnavailabilitiesCreated ServiceUnavailability[]
+  schedulerChatFeedback        SchedulerChatFeedback[]
   createdAt                    DateTime               @default(now())
   updatedAt                    DateTime               @updatedAt
 }
@@ -309,6 +315,16 @@ model SchedulingBatch {
 
   @@unique([actorId, environment, idempotencyKey])
   @@index([expiresAt])
+}
+
+model SchedulerChatFeedback {
+  requestId String             @id @db.Uuid
+  accountId String
+  account   UserAccount        @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  rating    ChatFeedbackRating
+  comment   String?            @db.VarChar(1000)
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
 }
 
 model RotaPublication {

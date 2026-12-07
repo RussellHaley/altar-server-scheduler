@@ -24,6 +24,10 @@ services:
     environment:
       APP_ENV: trial
       NODE_ENV: production
+      SCHEDULER_CHAT_ENABLED: ${SCHEDULER_CHAT_ENABLED:-false}
+      SCHEDULER_CHAT_MODEL: ${SCHEDULER_CHAT_MODEL:-arya}
+      SCHEDULER_CHAT_LOG_SUMMARY: ${SCHEDULER_CHAT_LOG_SUMMARY:-true}
+      GAB_API_KEY: ${GAB_API_KEY:-}
       AUTH_SECRET: ${TRIAL_AUTH_SECRET:?Set a random trial session secret}
       AUTH_URL: https://${SCHEDULER_HOSTNAME:?Set the trial hostname}
       AUTH_TRUST_HOST: "true"
