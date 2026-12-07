@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { cottaStyleOption, cottaStyleValues, liturgicalColourOptions, liturgicalColourValues } from "../mass-appearance-options";
 import { dateRange, time } from "../mcp/input";
-import { eligibleServers, getServingCoverage, listRoles, listRotas, listStaffingGaps, massRange } from "../mcp/reads";
+import { coverForMass, eligibleServers, getServingCoverage, listMassRoleGaps, listRoles, listRotas, listStaffingGaps, massRange, rotaChanges } from "../mcp/reads";
 import { liveRotaStates, loadMasses, massSummary, slotSummary } from "../mcp/schedule";
 import { availabilityDate, massDate, massTime, parishDateKey, parishTimeKey } from "../parish-time";
 import { prisma } from "../prisma";
@@ -12,28 +12,49 @@ import type { SchedulerInference } from "./inference";
 const date = z.iso.date();
 const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
 const formLabels = { "daily-mass": "Daily Mass", "low-mass": "Low Mass", "solemn-mass": "Solemn Mass" };
+const massFilters = { weekday: z.enum(weekdays).optional(), form: z.enum(["daily-mass", "low-mass", "solemn-mass"]).optional() };
 const searchText = z.string().trim().min(1).max(100);
+const massSelector = { date, time: time.optional(), title: searchText.optional() };
 const queries = {
   list_masses: {
     description: "List or count Masses in a date range, optionally by cotta, colour, form, weekday, time, Mass or liturgical title, or cancellation.",
     input: z.strictObject({
       ...dateRange, cottaStyle: z.enum(cottaStyleValues).optional(), colour: z.enum(liturgicalColourValues).optional(),
-      form: z.enum(["daily-mass", "low-mass", "solemn-mass"]).optional(), weekday: z.enum(weekdays).optional(),
+      ...massFilters,
       time: time.optional(), title: searchText.optional().describe("Explicit Mass or feast title fragment, never a person's assignment"),
       status: z.enum(["scheduled", "cancelled", "all"]).optional().describe("Defaults to scheduled"), countOnly: z.boolean().optional(),
     }),
   },
   list_staffing_gaps: {
     description: "Find upcoming Masses with open positions, assignments needing cover, or staffing shortages.",
-    input: z.strictObject({ ...dateRange, requiredOnly: z.boolean().optional().describe("Only Masses below required altar-server staffing, excluding preferred-only shortages") }),
+    input: z.strictObject({ ...dateRange, ...massFilters,
+      requiredOnly: z.boolean().optional().describe("Only Masses below required altar-server staffing, excluding preferred-only shortages"),
+      countOnly: z.boolean().optional(),
+    }),
+  },
+  list_my_assignments: {
+    description: "Find Masses assigned to the signed-in person. Use for 'Am I scheduled?', 'When am I serving?' and 'my assignments'. Never pass names or account IDs.",
+    input: z.strictObject({ ...dateRange }),
+  },
+  count_masses_with_role_gaps: {
+    description: "Count or list Masses with zero people assigned to a specific role, or with at least one unfilled slot in that role. Count Masses once each. Omit both dates to use the upcoming 31 days.",
+    input: z.strictObject({
+      from: date.optional(), to: date.optional(), role: searchText.describe("Scheduling role name in the singular, or its code; torchbearer is TB"),
+      ...massFilters, match: z.enum(["none_assigned", "any_unfilled"]),
+      showMasses: z.boolean().optional().describe("True when asked which Masses match or asked to show/list them"),
+    }),
   },
   list_assignments: {
     description: "Show the recorded serving team and each role at one Mass. Time is optional when one Mass matches.",
-    input: z.strictObject({ date, time: time.optional(), title: searchText.optional() }),
+    input: z.strictObject(massSelector),
   },
   find_eligible_servers: {
     description: "Find qualified available candidates for one role at an upcoming Mass, accounting for conflicting bookings. Specify slot number only if given.",
-    input: z.strictObject({ date, time: time.optional(), title: searchText.optional(), role: searchText, position: z.number().int().min(1).max(50).optional() }),
+    input: z.strictObject({ ...massSelector, role: searchText, position: z.number().int().min(1).max(50).optional() }),
+  },
+  find_mass_cover: {
+    description: "List eligible cover candidates for all open positions and assignments needing cover at a single upcoming Mass.",
+    input: z.strictObject(massSelector),
   },
   get_serving_coverage: {
     description: "Report recorded serving and upcoming assignments by active server or clergy, including eligible servers with no recorded assignment.",
@@ -46,6 +67,10 @@ const queries = {
   list_rotas: {
     description: "List rotas that overlap the date range and show their status. For draft or unpublished rotas, set unpublishedOnly.",
     input: z.strictObject({ ...dateRange, unpublishedOnly: z.boolean().optional(), state: z.enum(liveRotaStates).optional() }),
+  },
+  get_rota_changes: {
+    description: "Compare a rota with its latest published version. Resolve the rota by its overlapping date range and optionally its explicit title.",
+    input: z.strictObject({ ...dateRange, title: searchText.optional() }),
   },
   list_roles: {
     description: "List active scheduling roles and their abbreviations.",
@@ -61,11 +86,15 @@ const categories = {
   list_masses: "mass_dates", list_staffing_gaps: "staffing_gaps", list_assignments: "assignments",
   find_eligible_servers: "cover_candidates", get_serving_coverage: "serving_coverage",
   list_rotas: "rotas", list_roles: "roles",
+  list_my_assignments: "my_assignments", count_masses_with_role_gaps: "role_gap_count",
+  find_mass_cover: "mass_cover", get_rota_changes: "rota_changes",
 } as const;
 const lookupLabels = {
   list_masses: "Mass date lookup", list_staffing_gaps: "Staffing gap lookup", list_assignments: "Assignment lookup",
   find_eligible_servers: "Cover candidate lookup", get_serving_coverage: "Serving coverage report",
   list_rotas: "Rota lookup", list_roles: "Role list",
+  list_my_assignments: "Your own Mass assignments", count_masses_with_role_gaps: "Count Masses with a gap in one role",
+  find_mass_cover: "Find eligible cover for each position that needs it at one Mass", get_rota_changes: "Compare the rota with its latest publication",
 } as const;
 type QueryName = keyof typeof queries;
 export type SchedulerSearchMetrics = {
@@ -78,7 +107,6 @@ export type SchedulerSearchMetrics = {
 };
 
 const clarify = (message: string): SchedulerChatReply => ({ kind: "clarify", message });
-const report = (answer: ChatReport): SchedulerChatReply => ({ kind: "report", answer });
 const limit = 25;
 const maxRangeDays = 93;
 
@@ -104,9 +132,18 @@ function slotLabel(slot: Slot) {
   return `${slot.roleName} ${slot.number}`;
 }
 
-export async function answerSchedulerQuestion({ inference, question, includeUnpublished, signal, metrics, now = new Date() }: {
+function staffingFilters({ weekday, form }: { weekday?: typeof weekdays[number]; form?: keyof typeof formLabels }) {
+  return {
+    weekday: weekday ? weekdays.indexOf(weekday) : undefined,
+    form,
+    description: [weekday, form && formLabels[form]].filter(Boolean).join(" · "),
+  };
+}
+
+export async function answerSchedulerQuestion({ inference, question, accountId, includeUnpublished, signal, metrics, now = new Date() }: {
   inference: SchedulerInference;
   question: string;
+  accountId: string;
   includeUnpublished: boolean;
   signal: AbortSignal;
   metrics: SchedulerSearchMetrics;
@@ -115,7 +152,10 @@ export async function answerSchedulerQuestion({ inference, question, includeUnpu
   const instructions = `Today is ${parishDateKey(now)} in America/Vancouver. Convert the question into one supported read-only lookup.
 Use inclusive parish dates and Monday-to-Sunday weeks, with a maximum range of ${maxRangeDays} days. Resolve relative dates from today.
 If a required date, Mass, or role is missing, or the lookup cannot represent the request, make no call. Do not silently drop requested filters.
-For "who is serving" at a specific Mass use list_assignments. For who can fill or cover a position use find_eligible_servers.
+For "who is serving" at a specific Mass use list_assignments. For who can fill or cover a specific position use find_eligible_servers. For cover across one Mass use find_mass_cover.
+Questions about whether or when the user is scheduled or serving refer to the signed-in account. Use list_my_assignments for "I", "me" or "my" in this context. Never use get_serving_coverage for a personal question.
+For Masses missing a named role, use count_masses_with_role_gaps. Use none_assigned for zero people assigned, or any_unfilled for Masses still short of that role. Set showMasses if they ask which ones. Use no dates when the question leaves them unspecified.
+For changes since the last rota publication use get_rota_changes.
 For who has served the most or who hasn't had a chance, use get_serving_coverage. Individual names are not lookup filters.
 Include only filters explicitly requested or inherent in the question. Use 24-hour local times. Do not use web search or perform changes.`;
   signal.throwIfAborted();
@@ -129,7 +169,7 @@ Include only filters explicitly requested or inherent in the question. Use 24-ho
     },
   });
   signal.throwIfAborted();
-  if (!call) return clarify("Ask about Masses, staffing gaps, assignments at one Mass, cover for a specific position, serving coverage, rota status, or roles. Include a date or range for schedule questions.");
+  if (!call) return clarify("Ask about Masses, your own assignments, staffing gaps, cover for a specific position, serving coverage, rota status, or roles. Include a date or range where relevant.");
   if (!Object.hasOwn(queries, call.name)) throw new Error("Unexpected inference tool");
 
   // Count each scheduler operation when it starts, including operations that fail.
@@ -142,13 +182,26 @@ Include only filters explicitly requested or inherent in the question. Use 24-ho
   }
 
   const name = call.name as QueryName;
+  const asksAboutOwnAssignments = /\b(?:am i (?:assigned|scheduled|serving)|(?:when|where) do i serve|my (?:mass |serving )?(?:schedule|assignments?))\b/i.test(question);
+  if (asksAboutOwnAssignments && name !== "list_my_assignments") {
+    return clarify("I couldn't resolve your personal schedule from that question. Try “When am I scheduled to serve this month?”");
+  }
   const raw: unknown = JSON.parse(call.arguments);
   const selected = queries[name].input.safeParse(raw);
   if (!selected.success) return clarify("Include a date or date range and any specific Mass time or position needed for the lookup.");
   const args = selected.data;
-  const bounds = "from" in args && typeof args.from === "string" && "to" in args && typeof args.to === "string"
+  let bounds = "from" in args && typeof args.from === "string" && "to" in args && typeof args.to === "string"
     ? { from: args.from, to: args.to }
     : "date" in args && typeof args.date === "string" ? { from: args.date, to: args.date } : null;
+  let upcoming = false;
+  if (name === "count_masses_with_role_gaps" && !bounds) {
+    if (("from" in args && args.from) || ("to" in args && args.to)) return clarify("Give both the first and last dates to check.");
+    const today = parishDateKey(now);
+    const end = new Date(today);
+    end.setUTCDate(end.getUTCDate() + 30);
+    bounds = { from: today, to: end.toISOString().slice(0, 10) };
+    upcoming = true;
+  }
   const days = bounds ? (Date.parse(bounds.to) - Date.parse(bounds.from)) / 86_400_000 + 1 : null;
   if (days !== null && (days < 1 || days > maxRangeDays)) {
     return clarify(`Choose an ordered date range of at most ${maxRangeDays} days.`);
@@ -161,6 +214,9 @@ Include only filters explicitly requested or inherent in the question. Use 24-ho
     : days !== null && days <= 31 ? "up to 31 days" : "up to 93 days";
   const lookupLabel = cotta ? `${cotta} cotta lookup` : lookupLabels[name];
   metrics.requestSummary = bounds ? `${lookupLabel} · ${size} · ${scope.toLowerCase()}` : lookupLabel;
+  function report(answer: ChatReport, interpretation = lookupLabel): SchedulerChatReply {
+    return { kind: "report", answer, interpretation };
+  }
 
   if (name === "list_roles") {
     const { items } = await lookup(listRoles);
@@ -173,6 +229,44 @@ Include only filters explicitly requested or inherent in the question. Use 24-ho
   const context = `${formattedRange} · ${scope}`;
 
   switch (name) {
+    case "list_my_assignments": {
+      const account = await lookup(() => prisma.userAccount.findUnique({
+        where: { id: accountId }, select: { adultProfile: { select: { id: true } } },
+      }));
+      const profile = account?.adultProfile;
+      if (!profile) return report({ summary: "Your account has no linked server profile.", context, total: 0, rows: [] });
+      const assigned = { state: "ASSIGNED" as const, assignment: { profileId: profile.id } };
+      const masses = await lookup(() => loadMasses(prisma, {
+        ...massRange(range), cancelledAt: null, slots: { some: assigned },
+      }));
+      return report({
+        summary: masses.length ? `You are assigned at ${masses.length} ${masses.length === 1 ? "Mass" : "Masses"}.` : "You have no recorded Mass assignments in this period.",
+        context, total: masses.length, rows: masses.slice(0, limit).map((mass) => ({
+          key: mass.id, label: massLabel(massSummary(mass)), href: massLink(mass.id),
+          details: [rotaStateInfo(mass.rota.state).label, ...mass.slots.filter((slot) =>
+            slot.state === "ASSIGNED" && slot.assignment?.profileId === profile.id).map(slotSummary).map(slotLabel)],
+        })),
+      });
+    }
+    case "count_masses_with_role_gaps": {
+      const filter = queries.count_masses_with_role_gaps.input.parse(raw);
+      const roles = await lookup(listRoles);
+      const role = roles.items.find(({ code, name }) => [code, name].some((label) => label.toLowerCase() === filter.role.toLowerCase()));
+      if (!role) return clarify("I couldn't match that role. Ask for the role by its scheduling name or abbreviation.");
+      const { weekday, form, description } = staffingFilters(filter);
+      const { items, total } = await lookup(() => listMassRoleGaps({
+        ...range, limit: filter.showMasses ? limit : 0, weekday, form, roleCode: role.code, match: filter.match,
+        upcomingAfter: upcoming ? now : undefined,
+      }));
+      const criterion = filter.match === "none_assigned" ? `no ${role.name} assigned` : `at least one unfilled ${role.name} position`;
+      return report({
+        summary: `${total} ${total === 1 ? "Mass has" : "Masses have"} ${criterion}.`,
+        context, total: filter.showMasses ? total : 0,
+        rows: items.map((mass) => ({ key: mass.id, label: massLabel(mass), href: massLink(mass.id),
+          details: [`${mass.assigned} of ${mass.configured} ${role.name} positions assigned`, rotaStateInfo(mass.rotaState).label] })),
+        note: "Counts recorded assignments at Masses with active positions for this role.",
+      }, [`Count ${upcoming ? "upcoming Masses over 31 days" : "Masses in the requested date range"} with ${criterion}`, description].filter(Boolean).join(" · "));
+    }
     case "list_masses": {
       const filters = queries.list_masses.input.parse(raw);
       const colour = liturgicalColourOptions.find((option) => option.value === filters.colour)?.label;
@@ -198,9 +292,9 @@ Include only filters explicitly requested or inherent in the question. Use 24-ho
       if (filters.countOnly) {
         const total = matching.length;
         return report({ summary: `${total} matching ${total === 1 ? "Mass" : "Masses"}`, context,
-          note: details.join(" · ") || undefined, total: 0, rows: [] });
+          note: details.join(" · ") || undefined, total: 0, rows: [] }, ["Count Masses", ...details].join(" · "));
       }
-      return { kind: "masses", answer: {
+      return { kind: "masses", interpretation: ["List Masses", ...details].join(" · "), answer: {
         total: matching.length, range: formattedRange, includesUnpublished: includeUnpublished, filters: details,
         masses: matching.slice(0, limit).map((mass) => {
           const starts = new Date(mass.startsAt);
@@ -213,9 +307,11 @@ Include only filters explicitly requested or inherent in the question. Use 24-ho
       } };
     }
     case "list_staffing_gaps": {
-      const { requiredOnly } = queries.list_staffing_gaps.input.parse(raw);
-      const { items, total } = await lookup(() => listStaffingGaps({ ...range, requiredOnly, now }));
-      return report({ context, total,
+      const input = queries.list_staffing_gaps.input.parse(raw);
+      const { requiredOnly, countOnly } = input;
+      const { weekday, form, description } = staffingFilters(input);
+      const { items, total } = await lookup(() => listStaffingGaps({ ...range, limit: countOnly ? 0 : limit, requiredOnly, weekday, form, now }));
+      return report({ context, total: countOnly ? 0 : total,
         summary: total ? `${total} upcoming ${total === 1 ? "Mass needs" : "Masses need"} staffing attention` : "No matching staffing gaps",
         note: requiredOnly ? "Only Masses below required altar-server staffing." : "Includes preferred positions and assignments that need cover.",
         rows: items.map((mass) => ({
@@ -227,15 +323,18 @@ Include only filters explicitly requested or inherent in the question. Use 24-ho
             ...(mass.clergy.filled < mass.clergy.total ? [`Clergy positions filled · ${mass.clergy.filled} of ${mass.clergy.total}`] : []),
           ],
         })),
-      });
+      }, [requiredOnly ? "Find upcoming Masses below required altar-server staffing" : "Find upcoming Masses with open positions or cover needs",
+        description].filter(Boolean).join(" · "));
     }
     case "list_assignments":
-    case "find_eligible_servers": {
+    case "find_eligible_servers":
+    case "find_mass_cover": {
       const cover = name === "find_eligible_servers" ? queries.find_eligible_servers.input.parse(raw) : null;
-      const input = cover ?? queries.list_assignments.input.parse(raw);
+      const wholeMass = name === "find_mass_cover";
+      const input = cover ?? (wholeMass ? queries.find_mass_cover.input.parse(raw) : queries.list_assignments.input.parse(raw));
       const masses = await lookup(() => loadMasses(prisma, {
         ...massRange(range), cancelledAt: null,
-        ...(name === "find_eligible_servers" ? { AND: [{ startsAt: { gt: now } }] } : {}),
+        ...(cover || wholeMass ? { AND: [{ startsAt: { gt: now } }] } : {}),
         ...(input.title ? { OR: [
           { name: { contains: input.title, mode: "insensitive" } },
           { liturgicalTitle: { contains: input.title, mode: "insensitive" } },
@@ -249,6 +348,21 @@ Include only filters explicitly requested or inherent in the question. Use 24-ho
       });
       const [mass] = matching;
       const label = massLabel(massSummary(mass));
+      if (wholeMass) {
+        const { items, total } = await lookup(() => coverForMass(mass, { limit }));
+        return report({
+          summary: total ? `Cover candidates for ${total} ${total === 1 ? "position" : "positions"}` : "No positions need cover at this Mass.",
+          context: label, total,
+          rows: items.map(({ position, candidates, totalCandidates }) => ({
+            key: position.id, label: slotLabel(position), href: massLink(mass.id),
+            details: totalCandidates ? [
+              ...candidates.map((person) => person.alsoEligibleElsewhere ? `${person.name} · also eligible for another opening` : person.name),
+              ...(totalCandidates > candidates.length ? [`Showing ${candidates.length} of ${totalCandidates} candidates`] : []),
+            ] : ["No eligible candidates"],
+          })),
+          note: total ? "Each list is for one position. A candidate can fill only one position at this Mass." : undefined,
+        });
+      }
       const slots = mass.slots.filter((slot) => slot.state !== "CANCELLED").map(slotSummary);
       if (!cover) {
         return report({ summary: "Recorded Mass assignments", context: label, total: slots.length,
@@ -291,6 +405,51 @@ Include only filters explicitly requested or inherent in the question. Use 24-ho
         key: rota.id, label: rota.name, href: `/admin/rota/${encodeURIComponent(rota.id)}`,
         details: [displayRange(rota.from, rota.to), rotaStateInfo(rota.state).label],
       })) });
+    }
+    case "get_rota_changes": {
+      const { title } = queries.get_rota_changes.input.parse(raw);
+      const states = includeUnpublished ? liveRotaStates : ["PUBLISHED"] as const;
+      const rotas = await lookup(() => listRotas({ ...range, states, title }));
+      if (rotas.total !== 1) {
+        return report({
+          summary: rotas.total ? "More than one rota matches. Ask again with the rota name." : "No matching rota to compare.",
+          context, total: rotas.total, rows: rotas.items.map((rota) => ({
+            key: rota.id, label: rota.name, href: `/admin/rota/${encodeURIComponent(rota.id)}`,
+            details: [displayRange(rota.from, rota.to), rotaStateInfo(rota.state).label],
+          })),
+        });
+      }
+      const [rota] = rotas.items;
+      const rotaHref = `/admin/rota/${encodeURIComponent(rota.id)}`;
+      const changes = await lookup(() => rotaChanges({ rotaId: rota.id, limit }));
+      if (changes.status === "BASELINE_UNAVAILABLE") {
+        return report({ summary: "This rota has no saved publication to compare.", context: rota.name, total: 0, rows: [] });
+      }
+      const labels: Record<string, string> = { name: "Name", startsAt: "Date and time", form: "Mass form", cottaStyle: "Cotta style", liturgicalColor: "Liturgical colour" };
+      const baseline = new Date(changes.publishedAt);
+      return report({
+        summary: changes.total ? `${changes.total} changed ${changes.total === 1 ? "Mass" : "Masses"}` : "No changes since the latest publication.",
+        context: `${rota.name} · Published ${massDate(baseline)} at ${massTime(baseline)}`, total: changes.total,
+        rows: changes.items.map((change) => {
+          const mass = change.current ?? change.previous;
+          const details = change.type === "UPDATED" ? [
+            ...change.fields.map((field) => {
+              if (field === "startsAt") {
+                const previousStart = new Date(change.previous.startsAt);
+                return `Previously scheduled for ${massDate(previousStart)} at ${massTime(previousStart)}`;
+              }
+              const before = change.previous[field];
+              const after = change.current[field];
+              return `${labels[field]} changed from ${before ?? "unspecified"} to ${after ?? "unspecified"}`;
+            }),
+            ...change.assignments.map(({ previous, current }) => {
+              const slot = current ?? previous;
+              return `${slot?.role} ${slot?.number} · ${previous?.server ?? "Unassigned"} → ${current?.server ?? "Unassigned"}`;
+            }),
+          ] : [change.type === "ADDED" ? "Added" : change.type === "CANCELLED" ? "Cancelled" : "Removed"];
+          return { key: mass.id, label: massLabel(mass), href: change.type === "REMOVED" ? rotaHref : massLink(mass.id), details };
+        }),
+      });
     }
   }
 }

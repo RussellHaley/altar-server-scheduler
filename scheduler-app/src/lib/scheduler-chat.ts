@@ -20,7 +20,7 @@ export type ChatReport = {
   rows: { key: string; label: string; href?: string; details?: string[] }[];
 };
 
-export type SchedulerChatReply =
+export type SchedulerChatReply = { interpretation?: string } & (
   | { kind: "masses"; answer: MassSearchAnswer }
   | { kind: "report"; answer: ChatReport }
-  | { kind: "clarify"; message: string };
+  | { kind: "clarify"; message: string });

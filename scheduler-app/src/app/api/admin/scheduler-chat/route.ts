@@ -91,7 +91,7 @@ export async function POST(request: Request) {
   const timeout = AbortSignal.timeout(timeoutMs);
   const signal = AbortSignal.any([request.signal, timeout]);
   try {
-    const reply = await answerSchedulerQuestion({ ...input.data, inference, signal, metrics });
+    const reply = await answerSchedulerQuestion({ ...input.data, accountId, inference, signal, metrics });
     return respond(200, reply.kind === "clarify" ? "clarification" : "completed", reply);
   } catch (error) {
     if (request.signal.aborted) return respond(499, "cancelled", { error: "Search cancelled." });

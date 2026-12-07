@@ -97,6 +97,7 @@ export function SchedulingAssistant() {
         <p className={styles.question}>{turn.question}</p>
         {(turn.reply || turn.error) && <div className={styles.answer}>
           <p><strong>Assistant response</strong></p>
+          {turn.reply?.interpretation && <p className="field-help">I understood your question as: {turn.reply.interpretation}</p>}
           {turn.error && <p className="form-error">{turn.error}</p>}
           {turn.reply?.kind === "clarify" && <p>{turn.reply.message}</p>}
           {turn.reply?.kind === "masses" && <MassResults answer={turn.reply.answer} />}

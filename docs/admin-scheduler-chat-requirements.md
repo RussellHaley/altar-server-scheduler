@@ -8,6 +8,8 @@ Set `SCHEDULER_CHAT_ENABLED=true` and provide `GAB_API_KEY` in the local or tria
 
 The assistant can list and count Masses, show upcoming staffing gaps, list assignments at one Mass, find eligible cover for a position, report serving coverage, look up rota status, and list active roles. Mass filters include day of week, time, title, form, colour, cotta and cancellation. Searches cover up to 93 days and show up to 25 rows. Each question runs independently. If more than one Mass or position fits, the reply lists choices so the administrator can refine the question.
 
+Staffing questions can combine Mass form and weekday. A question about one role can return both the count and the matching Masses, using recorded assignments at Masses with active positions for that role. Whole Mass cover checks use current qualifications, availability and conflicting bookings. When the same person is eligible for several openings, the results identify that overlap. For publication questions, the assistant resolves one rota and compares it with the saved snapshot from its latest publication. These lookups share scheduler functions with MCP and use the website administrator's session.
+
 ## Administrator experience
 
 - Add **Scheduling Assistant** under **Admin** in the desktop sidebar and mobile Menu. Use the existing page, form and button styles. Make the input, send and cancel controls keyboard accessible, with pending and error messages available to screen readers. [Brand style guide](branding/style-guide.md)
