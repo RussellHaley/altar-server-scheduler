@@ -10,7 +10,7 @@ import { staffingSelect } from "@/lib/staffing-query";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 
-export default async function AdminCalendarPage({ searchParams }: { searchParams: Promise<{ rota?: string; month?: string; day?: string }> }) {
+export default async function AdminCalendarPage({ searchParams }: { searchParams: Promise<{ rota?: string; month?: string; day?: string; massDeleted?: string }> }) {
   const session = await auth();
   if (!session?.user?.isAdministrator) return <main className="shell"><h1>Administrator access required</h1><p>Sign in with an approved administrator account.</p></main>;
 
@@ -38,6 +38,7 @@ export default async function AdminCalendarPage({ searchParams }: { searchParams
     <header className="rota-page-heading">
       <h1>Administration calendar</h1>
     </header>
+    {query.massDeleted === "1" && <p className="availability-saved" role="status">Mass deleted.</p>}
     <RotaCalendar months={calendarMonthChoices(activeRotas, month, currentMonth)} rotaStatus={<CalendarRotaStatus rotas={calendarMonthRotas(activeRotas, month).map(({ id, name, state }) => ({ id, name, state }))} />} month={month} currentMonthHref={`/admin/calendar?month=${currentMonth}`} selectedDay={selectedDay} monthHref={(value) => `/admin/calendar?${new URLSearchParams({ month: value })}`} masses={services.map((service) => ({ ...service, ownRole: ownRoles.get(service.id), withdrawalUndo: ownUndos.get(service.id), staffing: massStaffing(service.template?.key, service.slots), href: `/admin/services/${service.id}` }))} />
   </main>;
 }

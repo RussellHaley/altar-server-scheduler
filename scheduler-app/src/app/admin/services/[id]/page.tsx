@@ -1,4 +1,6 @@
-import { utcDateKey, isoDateFormat } from "@/lib/calendar-date";
+import { utcDateKey } from "@/lib/calendar-date";
+import { adminMassCalendarHref } from "@/lib/calendar-month";
+import { massDeletionCounts, massDeletionDetails, massDeletionSlotCounts } from "@/lib/mass-deletion";
 import { canEditRota } from "@/lib/rota-state";
 import { massAvailability, massAvailabilityInclude } from "@/lib/mass-availability";
 import { StaffingBadge } from "@/components/staffing-badge";
@@ -11,6 +13,7 @@ import { prisma } from "@/lib/prisma";
 import { MassAssignmentGroups } from "@/components/mass-assignment-groups";
 import { MassPageEditor } from "@/components/mass-page-editor";
 import { EditMassDialog } from "@/components/edit-mass-dialog";
+import { DeleteMassPageControl } from "@/components/delete-mass-control";
 import { LoadingLink } from "@/components/loading-link";
 import { InfoPopover } from "@/components/info-popover";
 import { massDate, massTime, parishDateKey } from "@/lib/parish-time";
@@ -20,15 +23,14 @@ import { serviceTimeValue } from "@/lib/zoned-time";
 import { liturgicalColour } from "@/lib/liturgical-colour";
 import { MassLiturgicalDetails } from "@/components/mass-liturgical-details";
 
-function calendarHref(rotaId: string, day: string) {
-  return `/admin/calendar?rota=${encodeURIComponent(rotaId)}&month=${day.slice(0, isoDateFormat.monthLength)}&day=${day}`;
-}
-
 export default async function ServicePage({ params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
   if (!session?.user?.isAdministrator) return <main className="shell"><h1>Administrator access required</h1></main>;
   const { id } = await params;
-  const service = await prisma.service.findUnique({ where: { id }, include: { template: { select: { key: true } }, rota: true, slots: { include: { assignment: { include: { profile: { include: massAvailabilityInclude(id) } } }, requirement: { include: { role: true } } }, orderBy: [{ requirement: { displayOrder: "asc" } }, { slotNumber: "asc" }] } } });
+  const service = await prisma.service.findUnique({ where: { id }, include: { template: { select: { key: true } }, rota: true,
+    _count: massDeletionCounts,
+    slots: { include: { _count: massDeletionSlotCounts, assignment: { include: { profile: { include: massAvailabilityInclude(id) } } }, requirement: { include: { role: true } } }, orderBy: [{ requirement: { displayOrder: "asc" } }, { slotNumber: "asc" }] },
+  } });
   if (!service) notFound();
   const [profiles, rotaServices, templates] = await Promise.all([
     prisma.serverProfile.findMany({ where: { status: "ACTIVE" }, include: { qualifications: true, ...massAvailabilityInclude(id) }, orderBy: [{ lastName: "asc" }, { firstName: "asc" }] }),
@@ -69,7 +71,7 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
   const initialDetails = { name: service.name, date: currentDay, time: serviceTimeValue(service.startsAt), templateId: service.templateId ?? "" };
   const savedProfiles = Object.fromEntries(service.slots.flatMap((slot) => slot.assignment ? [[slot.id, slot.assignment.profileId]] : []));
   return <main className="shell mass-admin-page">
-    <div className="mass-page-navigation"><CalendarLink href={calendarHref(service.rotaId, currentDay)}>← Rota Calendar</CalendarLink>{(previousMass || nextMass) && <nav aria-label="Mass navigation">
+    <div className="mass-page-navigation"><CalendarLink href={adminMassCalendarHref(service.rotaId, currentDay)}>← Rota Calendar</CalendarLink>{(previousMass || nextMass) && <nav aria-label="Mass navigation">
       {previousMass && <LoadingLink href={`/admin/services/${previousMass.id}`} className="quiet-button mass-day-link" pendingLabel="Opening…" help={`Open the previous Mass: ${massDate(previousMass.startsAt)} at ${massTime(previousMass.startsAt)}`}>← Previous Mass</LoadingLink>}
       {nextMass && <LoadingLink href={`/admin/services/${nextMass.id}`} className="quiet-button mass-day-link" pendingLabel="Opening…" help={`Open the next Mass: ${massDate(nextMass.startsAt)} at ${massTime(nextMass.startsAt)}`}>Next Mass →</LoadingLink>}
     </nav>}</div>
@@ -81,16 +83,20 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
           <p className="eyebrow">{service.rota.name}</p>
           <div className="mass-title-actions">
             <h1>{service.name}</h1>
-            <EditMassDialog rotaId={service.rotaId} templates={templates}
-              min={utcDateKey(service.rota.startDate)} max={utcDateKey(service.rota.endDate)}
-              configuration={readMonthlyConfiguration(service.rota.sourceMetadata)}
-              initial={{
-                ...initialDetails,
-                id: service.id,
-                hasAssignments: service.slots.some((slot) => slot.assignment),
-                ruleId: service.sourceMetadata && typeof service.sourceMetadata === "object" && !Array.isArray(service.sourceMetadata)
-                  && typeof service.sourceMetadata.ruleId === "string" ? service.sourceMetadata.ruleId : undefined,
-              }} />
+            <div className="mass-heading-actions">
+              <EditMassDialog rotaId={service.rotaId} templates={templates}
+                min={utcDateKey(service.rota.startDate)} max={utcDateKey(service.rota.endDate)}
+                configuration={readMonthlyConfiguration(service.rota.sourceMetadata)}
+                initial={{
+                  ...initialDetails,
+                  id: service.id,
+                  hasAssignments: service.slots.some((slot) => slot.assignment),
+                  ruleId: service.sourceMetadata && typeof service.sourceMetadata === "object" && !Array.isArray(service.sourceMetadata)
+                    && typeof service.sourceMetadata.ruleId === "string" ? service.sourceMetadata.ruleId : undefined,
+                }} />
+              <DeleteMassPageControl serviceId={service.id} name={service.name}
+                dateTime={`${massDate(service.startsAt)} · ${massTime(service.startsAt)}`} {...massDeletionDetails(service)} />
+            </div>
           </div>
           <p className="mass-admin-datetime">
             <time dateTime={service.startsAt.toISOString()}>{massDate(service.startsAt)} · <strong>{massTime(service.startsAt)}</strong></time>

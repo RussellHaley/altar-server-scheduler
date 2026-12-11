@@ -18,6 +18,7 @@ export type PairDraft = { expectedCount: string; targetCount: string; extraAssig
 type EditorState = {
   editable: boolean;
   pending: boolean;
+  dirty: boolean;
   details: MassDetailsDraft;
   stageDetails: (details: MassDetailsDraft) => void;
   pair?: PairDraft;
@@ -151,7 +152,7 @@ export function MassPageEditor({ serviceId, editable, initialDetails, liturgical
   const result = discardedResult === state ? undefined : state;
 
   return <EditorContext.Provider value={{
-    editable, pending, details: details ?? initialDetails,
+    editable, pending, dirty, details: details ?? initialDetails,
     stageDetails: (next) => setDetails(Object.keys(initialDetails).every((key) => {
       const field = key as keyof MassDetailsDraft;
       return next[field] === initialDetails[field];
