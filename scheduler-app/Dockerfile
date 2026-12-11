@@ -1,6 +1,17 @@
-ARG APT_CHECK_DATE=true
+# syntax=docker/dockerfile:1.7
 
-FROM node:22-trixie-slim AS base
+ARG APT_CHECK_DATE=true
+ARG APP_VERSION=development
+
+FROM node:22.23.5-trixie-slim@sha256:f0960f8dc047f358e3fb428f36ccba21732194fa5f0cac849f401e63e62fb9e6 AS base
+ARG APT_CHECK_DATE
+WORKDIR /app
+RUN if [ "$APT_CHECK_DATE" = "false" ]; then apt-get -o Acquire::Check-Date=false update; else apt-get update; fi \
+  && apt-get upgrade -y \
+  && apt-get install -y --no-install-recommends openssl \
+  && rm -rf /var/lib/apt/lists/*
+
+FROM node:22.23.5-trixie-slim@sha256:f0960f8dc047f358e3fb428f36ccba21732194fa5f0cac849f401e63e62fb9e6 AS patched-base
 ARG APT_CHECK_DATE
 WORKDIR /app
 RUN if [ "$APT_CHECK_DATE" = "false" ]; then apt-get -o Acquire::Check-Date=false update; else apt-get update; fi \
@@ -10,7 +21,8 @@ RUN if [ "$APT_CHECK_DATE" = "false" ]; then apt-get -o Acquire::Check-Date=fals
 
 FROM base AS dependencies
 COPY package*.json ./
-RUN npm ci
+RUN --mount=type=cache,id=sjhn-scheduler-npm,target=/root/.npm,sharing=locked \
+  npm ci --prefer-offline
 
 FROM dependencies AS development
 COPY . .
@@ -24,8 +36,10 @@ COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
-FROM base AS runner
+FROM patched-base AS runner
+ARG APP_VERSION
 ENV NODE_ENV=production
+ENV APP_VERSION=${APP_VERSION}
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN rm -rf /usr/local/lib/node_modules/npm \
   && rm -f /usr/local/bin/npm /usr/local/bin/npx

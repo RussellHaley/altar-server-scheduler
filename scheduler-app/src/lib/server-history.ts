@@ -10,7 +10,7 @@ export async function lastServedDates(db: Prisma.TransactionClient, now: Date) {
     JOIN "PositionSlot" p ON p.id = a."slotId"
     JOIN "Service" s ON s.id = p."serviceId"
     JOIN "Rota" r ON r.id = s."rotaId"
-    WHERE p.state = 'ASSIGNED' AND s."startsAt" <= ${now}
+    WHERE s."cancelledAt" IS NULL AND p.state = 'ASSIGNED' AND s."startsAt" <= ${now}
       AND r.state NOT IN ('CANCELLED', 'REPLACED')
       AND NOT EXISTS (
         SELECT 1 FROM "ServiceUnavailability" u

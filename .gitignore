@@ -1,0 +1,13 @@
+# Infrastructure state and local credentials
+**/.terraform/
+**/*.tfstate
+**/*.tfstate.*
+**/*.tfplan
+**/*.tfvars
+**/*.tfvars.json
+**/crash.log
+deployment/.env.production
+deployment/.env.trial
+deployment/.trial-auth/
+deployment/backups/
+deployment/artifacts/

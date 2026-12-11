@@ -14,12 +14,13 @@ import { StaffingBadge } from "./staffing-badge";
 import { liturgicalColour } from "@/lib/liturgical-colour";
 import { MassLiturgicalDetails } from "./mass-liturgical-details";
 
-export type CalendarMass = { id: string; name: string; startsAt: Date; liturgicalColor?: string | null; cottaStyle?: string | null; href?: string; ownRole?: string; householdRoles?: { name: string; role: string }[]; withdrawalUndo?: { id: string; role: string }; staffing: StaffingStatus };
+export type CalendarMass = { id: string; name: string; startsAt: Date; published: boolean; liturgicalColor?: string | null; cottaStyle?: string | null; href?: string; ownRole?: string; householdRoles?: { name: string; role: string }[]; withdrawalUndo?: { id: string; role: string }; staffing: StaffingStatus };
 
 export function RotaCalendar({ month, masses, monthHref, currentMonthHref, selectedDay, scope = "all", months, rotaStatus, signInToVolunteer = false }: {
   month: string; masses: CalendarMass[]; monthHref: (month: string) => string; currentMonthHref: string; selectedDay?: string; scope?: CalendarScope; months: string[]; rotaStatus?: ReactNode; signInToVolunteer?: boolean;
 }) {
-  const today = parishDateKey(new Date());
+  const now = new Date();
+  const today = parishDateKey(now);
   const byDate = new Map<string, CalendarMass[]>();
   const visibleMasses = filterCalendarMasses(masses, scope);
   for (const mass of [...visibleMasses].sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime() || a.id.localeCompare(b.id))) {
@@ -49,7 +50,7 @@ export function RotaCalendar({ month, masses, monthHref, currentMonthHref, selec
           <ul className="rota-day-masses">{services.map((mass) => {
             const colour = liturgicalColour(mass.liturgicalColor);
             const content = <><time className="rota-mass-time" dateTime={mass.startsAt.toISOString()}>{massTime(mass.startsAt)}</time><span className="rota-mass-name">{mass.name}</span><MassLiturgicalDetails colour={mass.liturgicalColor} cottaStyle={mass.cottaStyle} compact /></>;
-            return <li key={mass.id} data-service-id={mass.id} data-liturgical-colour={colour?.key} className={mass.ownRole || mass.householdRoles?.length ? "rota-own-mass" : undefined}>{mass.href ? <LoadingLink href={mass.href} className="rota-mass" help={mass.ownRole ? `You’re serving as ${mass.ownRole}. View this Mass and its serving positions.` : "View this Mass and its serving positions"}>{content}</LoadingLink> : <div className="rota-mass">{content}</div>}<StaffingBadge startsAt={mass.startsAt} status={mass.staffing} serviceId={mass.id} signInRequired={signInToVolunteer} />{mass.householdRoles?.map((member, index) => <div key={index} className="rota-household-assignment"><NavigationIcon name="user" /><span>{member.name} · {member.role}</span></div>)}<CalendarPersonalAssignment serviceId={mass.id} ownRole={mass.ownRole} withdrawalUndo={mass.withdrawalUndo} /></li>;
+            return <li key={mass.id} data-service-id={mass.id} data-liturgical-colour={colour?.key} className={mass.ownRole || mass.householdRoles?.length ? "rota-own-mass" : undefined}>{mass.href ? <LoadingLink href={mass.href} className="rota-mass" help={mass.ownRole ? `You’re serving as ${mass.ownRole}. View this Mass and its serving positions.` : "View this Mass and its serving positions"}>{content}</LoadingLink> : <div className="rota-mass">{content}</div>}<StaffingBadge startsAt={mass.startsAt} status={mass.staffing} serviceId={mass.id} signInRequired={signInToVolunteer} />{mass.householdRoles?.map((member, index) => <div key={index} className="rota-household-assignment"><NavigationIcon name="user" /><span>{member.name} · {member.role}</span></div>)}<CalendarPersonalAssignment serviceId={mass.id} canWithdraw={mass.published && mass.startsAt > now} ownRole={mass.ownRole} withdrawalUndo={mass.withdrawalUndo} /></li>;
           })}</ul>
         </article>;
       })}

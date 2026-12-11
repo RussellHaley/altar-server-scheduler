@@ -1,0 +1,26 @@
+#cloud-config
+# Runs only on the new Droplet, never on the development VM.
+package_update: true
+packages:
+  - docker.io
+  - docker-compose-v2
+  - unattended-upgrades
+  - ca-certificates
+  - curl
+ssh_pwauth: false
+disable_root: false
+write_files:
+  - path: /etc/ssh/sshd_config.d/00-sjhn.conf
+    permissions: '0644'
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin prohibit-password
+  - path: /etc/docker/daemon.json
+    permissions: '0644'
+    content: |
+      {"log-driver":"local","log-opts":{"max-size":"10m","max-file":"3"}}
+runcmd:
+  - [install, -d, -m, '0700', /opt/sjhn-scheduler]
+  - [systemctl, enable, --now, docker]
+  - [systemctl, restart, ssh]

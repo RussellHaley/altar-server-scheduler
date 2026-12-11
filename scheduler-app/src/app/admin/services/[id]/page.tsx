@@ -22,6 +22,7 @@ import { readMonthlyConfiguration } from "@/lib/monthly-schedule";
 import { serviceTimeValue } from "@/lib/zoned-time";
 import { liturgicalColour } from "@/lib/liturgical-colour";
 import { MassLiturgicalDetails } from "@/components/mass-liturgical-details";
+import { Breadcrumbs } from "@/components/breadcrumbs";
 
 export default async function ServicePage({ params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
@@ -34,7 +35,7 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
   if (!service) notFound();
   const [profiles, rotaServices, templates] = await Promise.all([
     prisma.serverProfile.findMany({ where: { status: "ACTIVE" }, include: { qualifications: true, ...massAvailabilityInclude(id) }, orderBy: [{ lastName: "asc" }, { firstName: "asc" }] }),
-    prisma.service.findMany({ where: { rotaId: service.rotaId }, select: { id: true, startsAt: true }, orderBy: [{ startsAt: "asc" }, { id: "asc" }] }),
+    prisma.service.findMany({ where: { rotaId: service.rotaId, cancelledAt: null }, select: { id: true, startsAt: true }, orderBy: [{ startsAt: "asc" }, { id: "asc" }] }),
     prisma.serviceTemplate.findMany({ where: { isActive: true, requirements: { some: {} } }, orderBy: { name: "asc" } }),
   ]);
   const currentDay = parishDateKey(service.startsAt);
@@ -71,13 +72,16 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
   const initialDetails = { name: service.name, date: currentDay, time: serviceTimeValue(service.startsAt), templateId: service.templateId ?? "" };
   const savedProfiles = Object.fromEntries(service.slots.flatMap((slot) => slot.assignment ? [[slot.id, slot.assignment.profileId]] : []));
   return <main className="shell mass-admin-page">
-    <div className="mass-page-navigation"><CalendarLink href={adminMassCalendarHref(service.rotaId, currentDay)}>← Rota Calendar</CalendarLink>{(previousMass || nextMass) && <nav aria-label="Mass navigation">
+    <Breadcrumbs items={[{ label: "Rotas & Masses", href: "/admin/rota" }, { label: service.rota.name, href: `/admin/rota/${service.rotaId}` }, { label: `${service.name} · Serving positions` }]} />
+    <div className="mass-page-navigation"><CalendarLink href={adminMassCalendarHref(service.rotaId, currentDay)}>View Rota Calendar</CalendarLink>{(previousMass || nextMass) && <nav aria-label="Mass navigation">
       {previousMass && <LoadingLink href={`/admin/services/${previousMass.id}`} className="quiet-button mass-day-link" pendingLabel="Opening…" help={`Open the previous Mass: ${massDate(previousMass.startsAt)} at ${massTime(previousMass.startsAt)}`}>← Previous Mass</LoadingLink>}
       {nextMass && <LoadingLink href={`/admin/services/${nextMass.id}`} className="quiet-button mass-day-link" pendingLabel="Opening…" help={`Open the next Mass: ${massDate(nextMass.startsAt)} at ${massTime(nextMass.startsAt)}`}>Next Mass →</LoadingLink>}
     </nav>}</div>
-    <MassPageEditor key={service.id} serviceId={service.id} editable={canEditRota(service.rota.state)}
+    <MassPageEditor key={service.id} serviceId={service.id} editable={!service.cancelledAt && canEditRota(service.rota.state)}
       initialDetails={initialDetails}
-      liturgicalColor={service.liturgicalColor} cottaStyle={service.cottaStyle} savedProfiles={savedProfiles} heading={
+      liturgicalColor={service.liturgicalColor} cottaStyle={service.cottaStyle} savedProfiles={savedProfiles}
+      previous={previousMass ? { href: `/admin/services/${previousMass.id}`, help: `Open the previous Mass: ${massDate(previousMass.startsAt)} at ${massTime(previousMass.startsAt)}` } : undefined}
+      next={nextMass ? { href: `/admin/services/${nextMass.id}`, help: `Open the next Mass: ${massDate(nextMass.startsAt)} at ${massTime(nextMass.startsAt)}` } : undefined} heading={
       <header className="mass-admin-heading">
         <div className="mass-colour-summary" data-liturgical-colour={liturgicalColour(service.liturgicalColor)?.key}>
           <p className="eyebrow">{service.rota.name}</p>
@@ -104,6 +108,7 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
           <MassLiturgicalDetails colour={service.liturgicalColor} cottaStyle={service.cottaStyle} />
         </div>
       </header>}>
+    {service.cancelledAt && <p role="status" className="staffing-inline-note">This Mass has been cancelled.</p>}
     <section className="card mass-positions" aria-labelledby="altar-servers-title">
       <MassAssignmentGroups team={otherServerSlots.map(describePosition)} torchbearers={torchbearers.map(describePosition)}
         additional={additionalSlots.map(describePosition)} clergy={clergySlots.map(describePosition)}

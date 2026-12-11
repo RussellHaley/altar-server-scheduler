@@ -1,6 +1,5 @@
 export const qualificationHelp = {
   definition: "Qualifications are roles a server has been approved to fill.",
-  instruction: "Check or uncheck a qualification to grant or revoke it;",
-  saving: "changes save immediately.",
+  instruction: "Open a server’s profile to grant or revoke a qualification.",
 };
-export const qualificationHelpText = `${qualificationHelp.definition} ${qualificationHelp.instruction} ${qualificationHelp.saving}`;
+export const qualificationHelpText = `${qualificationHelp.definition} ${qualificationHelp.instruction}`;

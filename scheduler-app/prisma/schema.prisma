@@ -39,6 +39,11 @@ enum InvitationType {
   MINOR_MATURATION
 }
 
+enum ChatFeedbackRating {
+  UP
+  DOWN
+}
+
 model UserAccount {
   id                           String                 @id @default(cuid())
   email                        String                 @unique
@@ -55,6 +60,7 @@ model UserAccount {
   invitationsUsed              EnrollmentInvitation[] @relation("InvitationUsedBy")
   availabilityOverridesCreated AvailabilityOverride[]
   serviceUnavailabilitiesCreated ServiceUnavailability[]
+  schedulerChatFeedback        SchedulerChatFeedback[]
   createdAt                    DateTime               @default(now())
   updatedAt                    DateTime               @updatedAt
 }
@@ -234,6 +240,7 @@ model Rota {
   publishedById  String?
   publishedAt    DateTime?
   services       Service[]
+  publications   RotaPublication[]
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 }
@@ -270,6 +277,7 @@ model Service {
   rotaId           String
   rota             Rota                  @relation(fields: [rotaId], references: [id], onDelete: Cascade)
   startsAt         DateTime
+  cancelledAt      DateTime?
   name             String
   description      String?
   liturgicalColor  String?
@@ -287,6 +295,46 @@ model Service {
   template         ServiceTemplate?      @relation(fields: [templateId], references: [id])
 
   @@index([startsAt])
+}
+
+model SchedulingBatch {
+  id             String   @id @default(cuid())
+  actorId        String
+  environment    String
+  operation      String
+  input          Json
+  preview        Json
+  fingerprint    String
+  createdAt      DateTime @default(now())
+  expiresAt      DateTime
+  approvedAt     DateTime?
+  rejectedAt     DateTime?
+  appliedAt      DateTime?
+  idempotencyKey String?
+  receipt        Json?
+
+  @@unique([actorId, environment, idempotencyKey])
+  @@index([expiresAt])
+}
+
+model SchedulerChatFeedback {
+  requestId String             @id @db.Uuid
+  accountId String
+  account   UserAccount        @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  rating    ChatFeedbackRating
+  comment   String?            @db.VarChar(1000)
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+}
+
+model RotaPublication {
+  id          String   @id @default(cuid())
+  rotaId      String
+  publishedAt DateTime
+  snapshot    Json
+  rota        Rota     @relation(fields: [rotaId], references: [id], onDelete: Cascade)
+
+  @@unique([rotaId, publishedAt])
 }
 
 model PositionRequirement {

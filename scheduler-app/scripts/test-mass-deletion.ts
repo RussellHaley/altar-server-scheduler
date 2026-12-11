@@ -59,6 +59,9 @@ async function main() {
   await db.rota.update({ where: { id: rota.id }, data: { state: "ARCHIVED" } });
   await assert.rejects(remove(await snapshot(mass.id)), /closed/);
   await db.rota.update({ where: { id: rota.id }, data: { state: "PUBLISHED", publishedAt: new Date() } });
+  await db.service.update({ where: { id: retained.id }, data: { cancelledAt: new Date() } });
+  await assert.rejects(remove(await snapshot(retained.id)), /cancelled and is kept for reference/);
+  await db.service.update({ where: { id: retained.id }, data: { cancelledAt: null } });
   const publishedEmpty = await snapshot(retained.id);
   await assert.rejects(remove({ ...publishedEmpty, confirmation: "" }), /Type delete/);
 

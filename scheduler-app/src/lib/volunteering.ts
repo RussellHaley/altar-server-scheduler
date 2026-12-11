@@ -1,12 +1,13 @@
 import { isoDateFormat } from "@/lib/calendar-date";
 import { Prisma } from "@prisma/client";
 import { clergyRoles } from "../../prisma/staffing-rules";
-import { massAvailability, massAvailabilityInclude } from "./mass-availability";
+import { assignmentUnavailable, massAvailabilityInclude } from "./mass-availability";
 import { massDate, massTime, parishDateKey } from "./parish-time";
 import { positionLabel } from "./role-label";
 import { AssignmentValidationError, savePositionAssignment } from "./assignment-management";
 
 type VolunteerMassDetails = {
+  startsAt: Date;
   liturgicalColor: string | null;
   cottaStyle: string | null;
   liturgicalTitle: string | null;
@@ -18,9 +19,10 @@ export type VolunteerOptions = { name: string; when: string; message: string; ca
 export async function volunteerOptions(db: Prisma.TransactionClient, accountId: string, serviceId: string): Promise<VolunteerOptions> {
   const empty = { name: "Volunteer for a Mass", when: "", choices: [] };
   if (!accountId) throw new AssignmentValidationError("Sign in before volunteering.");
-  const mass = await db.service.findFirst({ where: { id: serviceId, rota: { state: "PUBLISHED" } }, include: { slots: { include: { assignment: { include: { profile: { select: { firstName: true, lastName: true, kind: true } } } }, requirement: { include: { role: true } } }, orderBy: [{ requirement: { displayOrder: "asc" } }, { slotNumber: "asc" }] } } });
+  const mass = await db.service.findFirst({ where: { id: serviceId, cancelledAt: null, rota: { state: "PUBLISHED" } }, include: { slots: { include: { assignment: { include: { profile: { select: { firstName: true, lastName: true, kind: true } } } }, requirement: { include: { role: true } } }, orderBy: [{ requirement: { displayOrder: "asc" } }, { slotNumber: "asc" }] } } });
   if (!mass) return { ...empty, message: "Volunteering is available for published Masses only." };
   const massDetails: VolunteerMassDetails = {
+    startsAt: mass.startsAt,
     liturgicalColor: mass.liturgicalColor, cottaStyle: mass.cottaStyle,
     liturgicalTitle: mass.liturgicalTitle, liturgicalRank: mass.liturgicalRank,
     servers: mass.slots.filter((slot) => slot.state !== "CANCELLED" && slot.assignment).map((slot) => {
@@ -36,7 +38,10 @@ export async function volunteerOptions(db: Prisma.TransactionClient, accountId: 
   if (!profile) return { ...context, message: "Link your adult server profile in My Household before volunteering." };
   if (profile.status !== "ACTIVE") return { ...context, message: "Your server profile is inactive. Ask the scheduler to activate it before volunteering." };
   if (mass.slots.some((slot) => slot.assignment?.profileId === profile.id)) return { ...context, message: "You are already assigned to this Mass. Each server can hold one serving position." };
-  if (massAvailability(profile, serviceId, mass.startsAt).unavailable) return { ...context, message: "You have marked this Mass or date unavailable. Update your availability before volunteering." };
+  if (assignmentUnavailable(profile, serviceId, mass.startsAt)) return { ...context, message: "You have marked this Mass or date unavailable. Update your availability before volunteering." };
+  if (await db.assignment.findFirst({ where: { profileId: profile.id, slot: { state: "ASSIGNED", service: {
+    id: { not: serviceId }, startsAt: mass.startsAt, cancelledAt: null, rota: { state: { notIn: ["CANCELLED", "REPLACED"] } },
+  } } }, select: { id: true } })) return { ...context, message: "You are assigned to another Mass at the same time." };
   const qualified = new Set(profile.qualifications.map((qualification) => qualification.roleId));
   const choices = mass.slots.filter((slot) => slot.state === "OPEN" && !slot.assignment && slot.requirement.role.isActive && !clergyRoles.includes(slot.requirement.role.abbreviation) && qualified.has(slot.requirement.roleId)).map((slot) => ({ id: slot.id, label: positionLabel(slot) }));
   return { ...context, choices, message: choices.length ? "Choose a position. Confirming adds it to your serving schedule immediately." : "No unfilled serving positions match your qualifications at this Mass." };

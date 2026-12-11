@@ -1,0 +1,88 @@
+name: sjhn-scheduler-trial
+
+services:
+  db:
+    image: ${SCHEDULER_POSTGRES_IMAGE:-sjhn-postgres:17-alpine-security-20261205}
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: scheduler
+      POSTGRES_USER: scheduler
+      POSTGRES_PASSWORD: ${TRIAL_DB_PASSWORD:?Set a random hexadecimal database password}
+    volumes:
+      - trial-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U scheduler -d scheduler"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [database]
+
+  app:
+    image: ${TRIAL_IMAGE:-sjhn-scheduler-trial:local}
+    restart: unless-stopped
+    init: true
+    environment:
+      APP_ENV: trial
+      NODE_ENV: production
+      SCHEDULER_CHAT_ENABLED: ${SCHEDULER_CHAT_ENABLED:-false}
+      SCHEDULER_CHAT_MODEL: ${SCHEDULER_CHAT_MODEL:-arya}
+      SCHEDULER_CHAT_LOG_SUMMARY: ${SCHEDULER_CHAT_LOG_SUMMARY:-true}
+      GAB_API_KEY: ${GAB_API_KEY:-}
+      AUTH_SECRET: ${TRIAL_AUTH_SECRET:?Set a random trial session secret}
+      AUTH_URL: https://${SCHEDULER_HOSTNAME:?Set the trial hostname}
+      AUTH_TRUST_HOST: "true"
+      AUTH_TRIAL_ACCOUNTS_FILE: /run/trial-accounts.json
+      SCHEDULER_MCP_AUTH: ${SCHEDULER_MCP_AUTH:-}
+      SCHEDULER_MCP_ORIGIN: ${SCHEDULER_MCP_ORIGIN:-}
+      SCHEDULER_MCP_ISSUER: ${SCHEDULER_MCP_ISSUER:-}
+      SCHEDULER_MCP_JWKS_URL: ${SCHEDULER_MCP_JWKS_URL:-}
+      SCHEDULER_MCP_SUBJECTS: ${SCHEDULER_MCP_SUBJECTS:-}
+      ADMIN_EMAILS: admin@example.test
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
+      DATABASE_URL: postgresql://scheduler:${TRIAL_DB_PASSWORD:?Set a random hexadecimal database password}@db:5432/scheduler?schema=public
+    volumes:
+      - type: bind
+        source: ${TRIAL_ACCOUNTS_FILE:-./.trial-auth/accounts.json}
+        target: /run/trial-accounts.json
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks: [database, web]
+
+  proxy:
+    image: ${SCHEDULER_CADDY_IMAGE:-sjhn-caddy:alpine-security-20261205}
+    restart: unless-stopped
+    environment:
+      SCHEDULER_HOSTNAME: ${SCHEDULER_HOSTNAME:?Set the trial hostname}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+    networks: [web]
+
+networks:
+  database:
+    internal: true
+  web:
+
+volumes:
+  trial-postgres:
+  caddy-data:
+  caddy-config:

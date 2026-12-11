@@ -43,7 +43,7 @@ export async function createServiceWithSlots(tx: Prisma.TransactionClient, input
   const date = parishDateKey(input.startsAt);
   if (date < utcDateKey(rota.startDate) || date > utcDateKey(rota.endDate)) throw new Error("The Mass date must be within the rota’s date range.");
   const template = await usableTemplate(tx, input.templateId);
-  const duplicate = await tx.service.findFirst({ where: { rotaId: input.rotaId, startsAt: input.startsAt, name: input.name, templateId: input.templateId } });
+  const duplicate = await tx.service.findFirst({ where: { rotaId: input.rotaId, cancelledAt: null, startsAt: input.startsAt, name: input.name, templateId: input.templateId } });
   if (duplicate) throw new Error("This Mass already exists at that date and time.");
   const service = await tx.service.create({ data: { ...input, ...appearance } });
   await createPositionSlots(tx, service.id, template.requirements);
@@ -55,6 +55,7 @@ export async function updateServiceDetails(tx: Prisma.TransactionClient, input: 
   await lockMass(tx, input.id);
   const existing = await tx.service.findUniqueOrThrow({ where: { id: input.id }, include: { rota: true, slots: { select: { assignment: { select: { id: true } } } } } });
   assertRotaEditable(existing.rota.state);
+  if (existing.cancelledAt) throw new Error("This Mass has been cancelled.");
   const date = parishDateKey(input.startsAt);
   if (date < utcDateKey(existing.rota.startDate) || date > utcDateKey(existing.rota.endDate)) throw new Error("The Mass date must be within the rota’s date range.");
   const template = await usableTemplate(tx, input.templateId);
@@ -68,7 +69,7 @@ export async function updateServiceDetails(tx: Prisma.TransactionClient, input: 
     await tx.positionRequirement.deleteMany({ where: { serviceId: existing.id } });
     await createPositionSlots(tx, existing.id, template.requirements);
   }
-  const duplicate = await tx.service.findFirst({ where: { rotaId: existing.rotaId, id: { not: existing.id }, startsAt: input.startsAt, name: input.name, templateId: input.templateId } });
+  const duplicate = await tx.service.findFirst({ where: { rotaId: existing.rotaId, id: { not: existing.id }, cancelledAt: null, startsAt: input.startsAt, name: input.name, templateId: input.templateId } });
   if (duplicate) throw new Error("Another Mass already has that name, date, time and Mass form.");
   const saved = await tx.service.update({ where: { id: existing.id }, data: { name: input.name, startsAt: input.startsAt, templateId: input.templateId, ...appearance } });
   await tx.auditEvent.create({ data: { actorId, entityType: "Service", entityId: saved.id, action: "update", summary: `Updated ${saved.name}`, metadata: { previousStartsAt: existing.startsAt.toISOString(), startsAt: saved.startsAt.toISOString(), previousTemplateId: existing.templateId, templateId: saved.templateId, previousLiturgicalColor: existing.liturgicalColor, liturgicalColor: saved.liturgicalColor, previousCottaStyle: existing.cottaStyle, cottaStyle: saved.cottaStyle } } });
@@ -80,6 +81,8 @@ export async function updateServiceAppearance(tx: Prisma.TransactionClient, inpu
   await lockMass(tx, input.id);
   const existing = await tx.service.findUniqueOrThrow({ where: { id: input.id }, include: { rota: { select: { state: true } } } });
   assertRotaEditable(existing.rota.state);
+  if (existing.cancelledAt) throw new Error("This Mass has been cancelled.");
+  if (existing.cancelledAt) throw new Error("This Mass has been cancelled.");
   // Update only appearance so unrelated date, form and assignment edits cannot be overwritten.
   const saved = await tx.service.update({ where: { id: existing.id }, data: appearance });
   await tx.auditEvent.create({ data: {

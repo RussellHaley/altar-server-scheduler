@@ -1,0 +1,91 @@
+.turn {
+  padding-block: 12px;
+  margin-block-end: 12px;
+  border-block-end: 1px solid var(--brand-border);
+}
+
+.turn p {
+  margin-block: 0 6px;
+}
+
+.question {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+label.scope {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.answer {
+  margin-block-start: 12px;
+  padding-inline-start: 12px;
+  border-inline-start: 2px solid var(--brand-navy);
+}
+
+.composer {
+  padding: 16px;
+  background: var(--brand-ivory);
+  border: 1px solid var(--brand-border);
+}
+
+.feedback {
+  margin-block-start: 4px;
+}
+
+.feedbackChoices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.feedbackChoices button[data-rating] {
+  inline-size: var(--control-height);
+  padding: 0;
+  border-color: transparent;
+}
+
+.feedbackChoices button[data-rating] svg {
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+.feedbackChoices button[data-rating="DOWN"] svg {
+  transform: rotate(180deg);
+}
+
+.feedbackChoices button[data-rating][aria-pressed="true"] {
+  color: var(--brand-navy);
+  background-color: var(--brand-cream);
+  border-color: var(--brand-navy);
+}
+
+.feedbackChoices .commentLink {
+  margin-inline: 4px;
+  color: var(--brand-navy);
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.feedbackStatus,
+.feedbackError {
+  font-size: 14px;
+}
+
+.feedbackStatus {
+  color: var(--brand-navy);
+}
+
+.feedbackError {
+  color: var(--status-error);
+}

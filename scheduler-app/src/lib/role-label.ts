@@ -1,5 +1,5 @@
 export function roleLabel(role: { name: string; abbreviation: string }) {
-  return role.abbreviation === "VI" ? "Mitre / crozier bearer (bishop’s Mass)" : role.name;
+  return role.abbreviation === "VI" ? "Vimpe" : role.name;
 }
 
 const bishopBearerPositions = ["Mitre Bearer", "Crozier Bearer"] as const;
@@ -13,6 +13,6 @@ export function positionLabel(slot: { slotNumber: number; requirement: { require
 }
 
 export function qualificationColumnLabel(role: { name: string; abbreviation: string }) {
-  const labels: Record<string, string> = { MC: "MC", BB: "Boat", TB: "Torch", VI: "Mitre / Crozier" };
+  const labels: Record<string, string> = { MC: "MC", BB: "Boat", TB: "Torch" };
   return labels[role.abbreviation] ?? roleLabel(role);
 }

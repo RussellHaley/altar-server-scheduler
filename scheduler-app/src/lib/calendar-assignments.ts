@@ -16,7 +16,7 @@ export async function ownCalendarUndos(accountId: string | undefined, serviceIds
   const byMass = new Map<string, { id: string; role: string }>();
   if (!accountId || serviceIds.length === 0) return byMass;
   const withdrawals = await prisma.assignmentWithdrawal.findMany({
-    where: { closedAt: null, profile: { accountId, kind: "ADULT" }, slot: { serviceId: { in: serviceIds }, state: "OPEN", assignment: null, service: { startsAt: { gt: new Date() }, rota: { state: "PUBLISHED" } } } },
+    where: { closedAt: null, profile: { accountId, kind: "ADULT" }, slot: { serviceId: { in: serviceIds }, state: "OPEN", assignment: null, service: { cancelledAt: null, startsAt: { gt: new Date() }, rota: { state: "PUBLISHED" } } } },
     include: { slot: { include: { requirement: { include: { role: true } } } } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }],
   });
   for (const withdrawal of withdrawals) if (!byMass.has(withdrawal.slot.serviceId)) byMass.set(withdrawal.slot.serviceId, { id: withdrawal.id, role: positionLabel(withdrawal.slot) });

@@ -58,7 +58,7 @@ export const calendarSchema = z.object({
 export type CalendarDocument = z.infer<typeof calendarSchema>;
 export type CalendarService = z.infer<typeof calendarServiceSchema>;
 
-function sourceMetadata(document: CalendarDocument): Prisma.InputJsonValue {
+export function sourceMetadata(document: CalendarDocument): Prisma.InputJsonValue {
   return {
     calendarSource: document.ordo.source,
     schemaVersion: document.schema_version,
@@ -91,6 +91,17 @@ function serviceDescription(service: CalendarService) {
   if (service.applied_overrides.length) parts.push(`Overrides: ${service.applied_overrides.join(", ")}`);
   if (service.notes.length) parts.push(`Notes: ${service.notes.join("; ")}`);
   return parts.filter(Boolean).join(" · ") || null;
+}
+
+export function calendarServiceData(source: CalendarService, templateId: string) {
+  return {
+    startsAt: zonedLocalDateTimeToUtc(source.local_datetime, source.time_zone),
+    name: serviceName(source), description: serviceDescription(source),
+    liturgicalColor: source.colour ?? null, liturgicalTitle: source.liturgical_title ?? null,
+    liturgicalSymbol: source.liturgical_symbol ?? null, liturgicalRank: source.rank ?? null,
+    cottaStyle: source.cotta_style ?? null, serviceForm: source.form, sourceId: source.id,
+    sourceMetadata: serviceMetadata(source), templateId,
+  };
 }
 
 function validateDocument(document: CalendarDocument) {
@@ -149,6 +160,7 @@ export async function importCalendar(db: PrismaClient, input: unknown, dryRun = 
     const bySource = new Map(existing.map((rota) => [rota.sourceId, rota]));
     for (const rota of existing) {
       if (rota.state !== RotaState.DRAFT && rota.state !== RotaState.GENERATED) throw new Error(`Rota ${rota.name} is ${rota.state}; imports may only replace DRAFT or GENERATED rotas. No months were imported.`);
+      if (rota.services.some((service) => service.sourceId && service.cancelledAt)) throw new Error(`The imported Masses in ${rota.name} include a cancellation. No months were imported.`);
       if (rota.services.some((service) => service.sourceId && service.slots.some((slot) => slot.assignment))) throw new Error(`The imported Masses in ${rota.name} have assignments. No months were imported.`);
     }
     const templateKeys = [...new Set(document.services.map((service) => service.template_key))];
@@ -174,14 +186,7 @@ export async function importCalendar(db: PrismaClient, input: unknown, dryRun = 
       summary[index].id = rota.id;
       for (const source of month.services) {
         const template = byTemplate.get(source.template_key)!;
-        const service = await tx.service.create({ data: {
-          rotaId: rota.id, startsAt: zonedLocalDateTimeToUtc(source.local_datetime, source.time_zone),
-          name: serviceName(source), description: serviceDescription(source),
-          liturgicalColor: source.colour, liturgicalTitle: source.liturgical_title,
-          liturgicalSymbol: source.liturgical_symbol, liturgicalRank: source.rank,
-          cottaStyle: source.cotta_style, serviceForm: source.form, sourceId: source.id,
-          sourceMetadata: serviceMetadata(source), templateId: template.id,
-        } });
+        const service = await tx.service.create({ data: { ...calendarServiceData(source, template.id), rotaId: rota.id } });
         await createPositionSlots(tx, service.id, template.requirements);
       }
       await tx.auditEvent.create({ data: { actorId, entityType: "Rota", entityId: rota.id, action: previous ? "calendar_reimport" : "calendar_import", summary: `Imported ${month.services.length} Masses for ${month.name}`, metadata: data.sourceMetadata } });
