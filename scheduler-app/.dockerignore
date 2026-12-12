@@ -5,4 +5,6 @@ node_modules
 .env.*
 !.env.example
 npm-debug.log*
+.npm-cache
+**/*.tsbuildinfo
 prisma/dev.db

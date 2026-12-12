@@ -2,8 +2,9 @@
 
 ARG APT_CHECK_DATE=true
 ARG APP_VERSION=development
+ARG APP_REVISION
 
-FROM node:22.23.5-trixie-slim@sha256:f0960f8dc047f358e3fb428f36ccba21732194fa5f0cac849f401e63e62fb9e6 AS base
+FROM node:22.24.0-trixie-slim@sha256:8aab0e10f343ab58893adc2250a47ec2bd1d3bf0d255e2d971a3045abbaea4e1 AS base
 ARG APT_CHECK_DATE
 WORKDIR /app
 RUN if [ "$APT_CHECK_DATE" = "false" ]; then apt-get -o Acquire::Check-Date=false update; else apt-get update; fi \
@@ -11,7 +12,7 @@ RUN if [ "$APT_CHECK_DATE" = "false" ]; then apt-get -o Acquire::Check-Date=fals
   && apt-get install -y --no-install-recommends openssl \
   && rm -rf /var/lib/apt/lists/*
 
-FROM node:22.23.5-trixie-slim@sha256:f0960f8dc047f358e3fb428f36ccba21732194fa5f0cac849f401e63e62fb9e6 AS patched-base
+FROM node:22.24.0-trixie-slim@sha256:8aab0e10f343ab58893adc2250a47ec2bd1d3bf0d255e2d971a3045abbaea4e1 AS patched-base
 ARG APT_CHECK_DATE
 WORKDIR /app
 RUN if [ "$APT_CHECK_DATE" = "false" ]; then apt-get -o Acquire::Check-Date=false update; else apt-get update; fi \
@@ -38,8 +39,10 @@ RUN npm run build
 
 FROM patched-base AS runner
 ARG APP_VERSION
+ARG APP_REVISION
 ENV NODE_ENV=production
 ENV APP_VERSION=${APP_VERSION}
+ENV APP_REVISION=${APP_REVISION}
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN rm -rf /usr/local/lib/node_modules/npm \
   && rm -f /usr/local/bin/npm /usr/local/bin/npx

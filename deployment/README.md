@@ -18,6 +18,42 @@ version as the image tag. The build script sets the version displayed in the
 app and records the version and source commit as OCI labels. Keep prior image
 tags on the server for rollback.
 
+The version in **Help → About** comes from Git when the image is built. A clean
+tagged commit displays the release tag. Other commits display the nearest
+reachable release tag plus the abbreviated commit, such as
+`v2026.12.6+gabc1234`. Uncommitted files in the app's Docker build context add
+`_dirty`; Docker exclusions and files outside the app context are excluded
+from this check. The full source commit is also shown in Help.
+
+Use `bash deployment/scripts/build-app-image.sh IMAGE_TAG` to build with the
+same metadata when an SBOM is not needed.
+
+## Priority security patches after v2026.12.2
+
+Patch these findings as soon as a fix can be verified. Prioritize Caddy because
+it handles public traffic. Ship verified fixes in a new versioned release.
+
+- [ ] **Caddy.** Replace the current binary with a build that includes the
+  [upstream dependency fixes](https://github.com/caddyserver/caddy/commit/31f9f0cb99491fdd1a27f82793b78d216c5b2a76)
+  for `golang.org/x/net` (GO-2026-6860), `klauspost/compress` (GO-2026-6865)
+  and Go JOSE v3 (CVE-2026-116587), and uses a Go toolchain that fixes
+  GO-2026-6859. Use a stable release containing the fixes when available. If
+  patching sooner, build from a pinned upstream commit. Validate the Caddyfile
+  and rescan the resulting image before rollout.
+- [ ] **Node.js.** Check the [December 9, 2026 Node 22 security release](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases)
+  as soon as it ships, update the pinned base image, and verify the embedded
+  OpenSSL with `node -p 'process.versions.openssl'`. The audited image's Debian
+  OpenSSL is 3.5.10, while Node itself embeds 3.5.9.
+- [ ] **Debian and Alpine packages.** Track the remaining Debian 13 advisories
+  in the scheduler image and the BusyBox finding (CVE-2025-60876) in Caddy
+  and PostgreSQL. Apply vendor fixes when available. Check which flagged
+  components the runtime needs before removing packages or changing base images.
+
+For each replacement image, use [`scan-image.sh`](scripts/scan-image.sh) with
+an updated Grype database. Keep the fresh CycloneDX SBOM and the Grype report
+with the release, and confirm the targeted findings cleared. The December 6
+audit reports are in the local `deployment/artifacts/v2026.12.2/` directory.
+
 ## Trial with HTTPS and a passcode
 
 For a scheduler-only trial, create an Ubuntu 24.04 x64 Droplet in Toronto with
@@ -286,3 +322,22 @@ Pending decisions: registry, operator SSH IP/key, Google OAuth setup, off-server
 backup destination/retention, monitoring recipient and whether the trial will
 become the parish production service. No cloud credentials or resources are needed
 to review these files.
+
+## Servarica VPS
+
+Use the shared Caddy and PostgreSQL services managed by `servarica-vps-infra`.
+Build off-host with `bash deployment/scripts/build-vps-release.sh RELEASE_TAG [GIT_REF]`.
+This archives the committed app source and records the commit and image ID.
+Keep the CycloneDX, native Syft, Grype findings, manifest and checksums in
+private release storage alongside the image archive. Verify all files with
+`sha256sum -c SHA256SUMS`, then load the archive on the VPS.
+
+Set the applicable trial or production image tag and hostname in the app's
+existing private environment file. Add `SCHEDULER_DATABASE_URL` using
+`scheduler_app@db:5432/scheduler`, and provide the separate
+`SCHEDULER_MIGRATION_URL` with the `scheduler_migrate` login in the deployment
+shell. Run the shared host backup service before a schema update. Run
+`bash deployment/scripts/deploy-vps.sh trial HOSTNAME RELEASE_DIRECTORY` (or `production`) from
+the app checkout. The VPS overlay uses the app image in a one-shot migration
+container and then starts the web process with runtime credentials.
+The release directory must contain the transferred bundle, including checksums and manifest. The deployment verifies the loaded image before running the migration. The final health check uses local Caddy with the supplied hostname and expects the released Git revision.

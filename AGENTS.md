@@ -1,6 +1,14 @@
+# Scheduler deployment and releases
+
+- DigitalOcean currently serves `rota.sjhn.ca`. The Servarica deployment uses shared services maintained in the sibling `servarica-vps-infra` repository. Follow [the cutover roadmap](vps01-deployment-plan.md) and [deployment instructions](deployment/README.md).
+- Use an isolated database for migrations, fixture data and auth testing. Before a live migration or cutover, verify an off-server backup and a restore. Honor any operator pause before taking the backup or changing either host.
+- Keep the runtime and migration database roles distinct on shared PostgreSQL. Check readiness with the runtime role and verify the rehearsal hostname reaches the intended VPS and revision before updating public DNS.
+- Use annotated `vYYYY.MM.N` release tags on reviewed commits. Check local and remote tags first. Build from the tag, compare loaded image fingerprints to release evidence before migrations, and keep the previous release and backup available.
+- Keep deployment secrets, database dumps, credentials, SBOMs and vulnerability reports in private storage. Run npm audit and scan the built image off-host.
+
 # Project UI instructions
 
-- Follow the parent `../CLAUDE.md` instructions.
+- Follow the parent `../CLAUDE.md` instructions when that file is present.
 - All future UI work must follow the user-supplied Guild of Saint Stephen visual style guide. Read [the guide](docs/branding/style-guide.md) before making UI changes; its original DOCX is stored alongside it.
 - The approved baseline covers Source Sans 3 (weights 400, 500, 600, 700), the exact global brand-colour tokens, and the top header. Preserve existing layouts, components and behaviour unless the user authorizes additional changes.
 - Use the full-width burgundy header, restrained fabric texture, fine antique-gold rules, Guild identity and parish identity described in the guide. Keep branding readable and responsive.

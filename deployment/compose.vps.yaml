@@ -1,0 +1,26 @@
+services:
+  db: !reset null
+  proxy: !reset null
+  app:
+    command: [node, server.js]
+    environment:
+      DATABASE_URL: ${SCHEDULER_DATABASE_URL:?set scheduler runtime database URL}
+    depends_on: !reset {}
+    logging:
+      driver: local
+    networks: !override
+      scheduler-db: {}
+      scheduler-edge:
+        aliases: [scheduler-web]
+networks:
+  database: !reset null
+  web: !reset null
+  scheduler-db:
+    external: true
+  scheduler-edge:
+    external: true
+volumes:
+  postgres-data: !reset null
+  trial-postgres: !reset null
+  caddy-data: !reset null
+  caddy-config: !reset null
