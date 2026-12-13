@@ -350,6 +350,7 @@ input[type="date"], input[type="time"], input[type="email"], input[type="text"],
 .month-save-bar p { margin: 0; font-size: 14px; color: var(--brand-navy); }
 .month-save-bar > button, .month-save-actions > button { min-height: var(--control-height-regular); padding: 10px 20px; }
 .add-extra-mass { min-height: var(--control-height-regular); justify-self: start; }
+.mass-row-buttons { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .service-positions-link { min-height: var(--time-field-height); display: inline-flex; align-items: center; }
 .service-positions-link > .sidebar-icon { width: 20px; height: 20px; flex-shrink: 0; }
 @media (max-width: 1200px) {

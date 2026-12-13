@@ -25,7 +25,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
       {google && local && <div className="auth-method-divider"><span>or use your email</span></div>}
       {local && <LocalSignInForm returnTo={destination} emails={emails} submitLabel="Sign In" trial={trial} />}
       {!google && !local && <p className="auth-notice">Sign-in is not available yet. Please contact your scheduler.</p>}
-      <footer className="auth-footer"><LoadingLink href="/?calendar=1" className="quiet-button auth-public-link" pendingLabel="Opening Parish Rota…"><NavigationIcon name="calendar" />View Parish Rota</LoadingLink>{!trial && <p>For a new account, ask the parish scheduler for an invitation.</p>}</footer>
+      <footer className="auth-footer"><LoadingLink href="/?calendar=1" className="quiet-button auth-public-link" pendingLabel="Opening Parish Rota…"><NavigationIcon name="calendar" />View Parish Rota</LoadingLink><p><a href="/help#install-scheduler">Install Scheduler App</a></p>{!trial && <p>For a new account, ask the parish scheduler for an invitation.</p>}</footer>
     </section>
   </main>;
 }

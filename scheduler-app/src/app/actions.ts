@@ -15,6 +15,7 @@ import { inputLimits, monthlyLimits } from "@/lib/input-limits";
 
 import { volunteerSignInHref } from "@/lib/sign-in-destination";
 
+import { cancelReviewedMass } from "@/lib/mass-cancellation";
 import { deleteRotaRecord } from "@/lib/rota-deletion";
 import { existingMonthlyRota } from "@/lib/monthly-rota-reservation";
 import { changeTorchbearerPair } from "@/lib/torchbearer-pairs";
@@ -584,6 +585,17 @@ export async function publishRota(_: { success: boolean; message: string }, form
     });
     for (const path of ["/", "/account", "/account/settings", "/admin/rota", "/admin/calendar", `/admin/rota/${rotaId}`]) revalidatePath(path);
     return { success: true, message: "Rota published. It is now visible to the parish." };
+  } catch (error) { return { success: false, message: scheduleError(error) }; }
+}
+
+export async function cancelMass(input: { id: string; revision: string; confirmation: "cancel" }) {
+  try {
+    const actorId = await requireAdmin();
+    const data = z.object({ id: z.string().min(1), revision: z.string().length(64), confirmation: z.literal("cancel") }).parse(input);
+    const rotaId = await prisma.$transaction((tx) => cancelReviewedMass(tx, actorId, data.id, data.revision));
+    refreshSchedule(rotaId, data.id);
+    revalidatePath("/admin/servers/[id]", "page");
+    return { success: true, message: "Mass cancelled." };
   } catch (error) { return { success: false, message: scheduleError(error) }; }
 }
 

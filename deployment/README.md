@@ -341,3 +341,9 @@ shell. Run the shared host backup service before a schema update. Run
 the app checkout. The VPS overlay uses the app image in a one-shot migration
 container and then starts the web process with runtime credentials.
 The release directory must contain the transferred bundle, including checksums and manifest. The deployment verifies the loaded image before running the migration. The final health check uses local Caddy with the supplied hostname and expects the released Git revision.
+
+### Test Web Push
+
+Use a separate HTTPS rehearsal hostname and a disposable database. From `scheduler-app`, run `./node_modules/.bin/web-push generate-vapid-keys --json` to generate a key pair for that hostname. In the app’s private Compose environment, set `SCHEDULER_PUSH_PUBLIC_KEY` and `SCHEDULER_PUSH_PRIVATE_KEY` to the generated keys. Set `SCHEDULER_PUSH_SUBJECT` to a monitored `mailto:` contact. After migration, set `SCHEDULER_WEB_PUSH_ENABLED=true` to show **Notifications** in Household & Settings. Use distinct keys for rehearsal and production.
+
+Enable notifications on the rehearsal phone and tap **Send Test Notification**. Check receipt with Scheduler closed, then tap the alert to open Scheduler. Check removal and sign-out on the same device. On iPhone and iPad, launch from the Home Screen before enabling. The test targets the browser that requests it, allows one send per account per minute, and expires after one minute. A successful response means the push service accepted the alert. Receipt must be checked on the phone.

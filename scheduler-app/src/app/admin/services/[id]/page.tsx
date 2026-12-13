@@ -1,3 +1,5 @@
+import { cancellationPreview } from "@/lib/mass-cancellation";
+import { CancelMassButton } from "@/components/cancel-mass-button";
 import { utcDateKey, isoDateFormat } from "@/lib/calendar-date";
 import { canEditRota } from "@/lib/rota-state";
 import { massAvailability, massAvailabilityInclude } from "@/lib/mass-availability";
@@ -31,9 +33,16 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   const service = await prisma.service.findUnique({ where: { id }, include: { template: { select: { key: true } }, rota: true, slots: { include: { assignment: { include: { profile: { include: massAvailabilityInclude(id) } } }, requirement: { include: { role: true } } }, orderBy: [{ requirement: { displayOrder: "asc" } }, { slotNumber: "asc" }] } } });
   if (!service) notFound();
+  if (service.cancelledAt) return <main className="shell">
+    <h1>{service.name} · Cancelled</h1>
+    <p>{massDate(service.startsAt)} at {massTime(service.startsAt)}</p>
+    <p role="status">This Mass has been cancelled. Saved assignments are kept in the history.</p>
+    <LoadingLink href={`/admin/rota/${service.rotaId}`} pendingLabel="Opening…">Return to {service.rota.name}</LoadingLink>
+  </main>;
+  const cancellation = cancellationPreview(service, service.rota.state);
   const [profiles, rotaServices, templates] = await Promise.all([
     prisma.serverProfile.findMany({ where: { status: "ACTIVE" }, include: { qualifications: true, ...massAvailabilityInclude(id) }, orderBy: [{ lastName: "asc" }, { firstName: "asc" }] }),
-    prisma.service.findMany({ where: { rotaId: service.rotaId }, select: { id: true, startsAt: true }, orderBy: [{ startsAt: "asc" }, { id: "asc" }] }),
+    prisma.service.findMany({ where: { rotaId: service.rotaId, cancelledAt: null }, select: { id: true, startsAt: true }, orderBy: [{ startsAt: "asc" }, { id: "asc" }] }),
     prisma.serviceTemplate.findMany({ where: { isActive: true, requirements: { some: {} } }, orderBy: { name: "asc" } }),
   ]);
   const currentDay = parishDateKey(service.startsAt);
@@ -95,6 +104,7 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
                 ruleId: service.sourceMetadata && typeof service.sourceMetadata === "object" && !Array.isArray(service.sourceMetadata)
                   && typeof service.sourceMetadata.ruleId === "string" ? service.sourceMetadata.ruleId : undefined,
               }} />
+            {cancellation && <CancelMassButton preview={cancellation} />}
           </div>
           <p className="mass-admin-datetime">
             <time dateTime={service.startsAt.toISOString()}>{massDate(service.startsAt)} · <strong>{massTime(service.startsAt)}</strong></time>

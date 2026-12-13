@@ -1,5 +1,5 @@
 #!/bin/sh
 set -eu
 
-./node_modules/.bin/prisma migrate deploy
+sh scripts/migrate.sh
 exec node server.js

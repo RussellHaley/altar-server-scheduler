@@ -8,6 +8,13 @@ import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "@/lib/prisma";
 import { developmentLoginEmails } from "@/lib/development-login";
 import { validTrialCredentials } from "@/lib/trial-credentials";
+import { cookies } from "next/headers";
+import { disconnectPushBrowser, pushBrowserTokenHash, pushDeviceCookie, pushDeviceId } from "@/lib/push-devices";
+
+async function currentPushDevice() {
+  const token = pushDeviceId((await cookies()).get(pushDeviceCookie)?.value);
+  return token ? pushBrowserTokenHash(token) : undefined;
+}
 
 const adminEmails = new Set(
   (process.env.ADMIN_EMAILS ?? "")
@@ -91,6 +98,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   callbacks: {
     async signIn({ user }) {
       await ensureDomainAccount(user);
+      const device = await currentPushDevice();
+      if (device && user.email) await disconnectPushBrowser(device, user.email);
       return true;
     },
     async jwt({ token, user, account }) {
@@ -113,6 +122,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         session.user.localSignIn = token.localSignIn === true;
       }
       return session;
+    },
+  },
+  events: {
+    async signOut() {
+      const device = await currentPushDevice();
+      if (device) await disconnectPushBrowser(device);
     },
   },
 });

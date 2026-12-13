@@ -1,3 +1,4 @@
+import { recordMassCancellation } from "../mass-cancellation";
 import type { Prisma } from "@prisma/client";
 import { assignmentUnavailable } from "../mass-availability";
 import { parishDateKey, parishTimeKey } from "../parish-time";
@@ -92,10 +93,7 @@ export async function planMassChanges(db: Prisma.TransactionClient, input: unkno
     if (row.operation === "cancel" && current) {
       preview.changes.push({ rowId, ...before, action: "Cancel Mass", affected });
       commands.push(async (tx, actorId) => {
-        await tx.service.update({ where: { id: current.id }, data: { cancelledAt: new Date() } });
-        await tx.assignmentWithdrawal.updateMany({ where: { slot: { serviceId: current.id }, closedAt: null }, data: { closedAt: new Date() } });
-        await tx.auditEvent.create({ data: { actorId, entityType: "Service", entityId: current.id, action: "cancel",
-          summary: "Cancelled Mass through reviewed batch", metadata: { rotaId: current.rotaId } } });
+        await recordMassCancellation(tx, actorId, current);
         return { massId: current.id, rotaId: current.rotaId };
       });
       continue;

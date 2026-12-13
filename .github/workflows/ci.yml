@@ -1,0 +1,45 @@
+name: Scheduler CI
+
+on:
+  push:
+    paths:
+      - "scheduler-app/**"
+      - ".github/workflows/ci.yml"
+  pull_request:
+    paths:
+      - "scheduler-app/**"
+      - ".github/workflows/ci.yml"
+
+defaults:
+  run:
+    working-directory: scheduler-app
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: scheduler
+          POSTGRES_PASSWORD: scheduler
+          POSTGRES_DB: scheduler_test
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U scheduler -d scheduler_test"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: scheduler-app/package-lock.json
+      - run: npm ci --no-audit
+      - run: npm run check
+      - run: npm run db:deploy && npm run test:integration
+        env:
+          DATABASE_URL: postgresql://scheduler:scheduler@127.0.0.1:${{ job.services.postgres.ports[5432] }}/scheduler_test

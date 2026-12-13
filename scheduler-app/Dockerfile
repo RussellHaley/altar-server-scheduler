@@ -49,6 +49,7 @@ RUN rm -rf /usr/local/lib/node_modules/npm \
 RUN useradd --create-home --uid 1001 appuser
 COPY --from=builder --chown=appuser:appuser /app/.next/standalone ./
 COPY --from=builder --chown=appuser:appuser /app/.next/static ./.next/static
+COPY --from=builder --chown=appuser:appuser /app/public ./public
 COPY --from=builder --chown=appuser:appuser /app/node_modules ./node_modules
 COPY --from=builder --chown=appuser:appuser /app/package.json ./package.json
 COPY --from=builder --chown=appuser:appuser /app/prisma.config.ts /app/tsconfig.json ./

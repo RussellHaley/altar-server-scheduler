@@ -61,8 +61,24 @@ model UserAccount {
   availabilityOverridesCreated AvailabilityOverride[]
   serviceUnavailabilitiesCreated ServiceUnavailability[]
   schedulerChatFeedback        SchedulerChatFeedback[]
+  pushDevices                  PushDevice[]
+  lastPushTestAt                DateTime?
   createdAt                    DateTime               @default(now())
   updatedAt                    DateTime               @updatedAt
+}
+
+model PushDevice {
+  id            String      @id @default(uuid()) @db.Uuid
+  browserTokenHash String    @unique
+  accountId     String
+  account       UserAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  endpoint      String      @unique
+  p256dh        String
+  auth          String
+  publicKey     String
+  createdAt     DateTime    @default(now())
+
+  @@index([accountId])
 }
 
 // Auth.js identity and session persistence. Domain permissions remain on UserAccount.

@@ -25,6 +25,10 @@ services:
       NODE_ENV: production
       APP_ENV: production
       AUTH_DEV_MODE: "false"
+      SCHEDULER_WEB_PUSH_ENABLED: ${SCHEDULER_WEB_PUSH_ENABLED:-false}
+      SCHEDULER_PUSH_SUBJECT: ${SCHEDULER_PUSH_SUBJECT:-}
+      SCHEDULER_PUSH_PUBLIC_KEY: ${SCHEDULER_PUSH_PUBLIC_KEY:-}
+      SCHEDULER_PUSH_PRIVATE_KEY: ${SCHEDULER_PUSH_PRIVATE_KEY:-}
       AUTH_SECRET: ${AUTH_SECRET:?Set a random authentication secret}
       AUTH_GOOGLE_ID: ${AUTH_GOOGLE_ID:?Set the Google OAuth client ID}
       AUTH_GOOGLE_SECRET: ${AUTH_GOOGLE_SECRET:?Set the Google OAuth client secret}

@@ -29,6 +29,7 @@ revision=$(awk '$1 == "Source" { print $2 }' "$release_dir/release.txt")
 [[ $revision =~ ^[a-f0-9]{40}$ ]]
 # Keep the owner credential out of the long-running app and off the command line.
 DATABASE_URL=$SCHEDULER_MIGRATION_URL "${compose[@]}" run --rm --no-deps -T --pull never \
-  -e DATABASE_URL --entrypoint ./node_modules/.bin/prisma app migrate deploy
+  -e DATABASE_URL --entrypoint sh app -c \
+  'if [ -f scripts/migrate.sh ]; then exec sh scripts/migrate.sh; fi; exec ./node_modules/.bin/prisma migrate deploy'
 "${compose[@]}" up -d --no-build --pull never --wait --wait-timeout 120 app
 bash scripts/verify-https.sh "$2" 127.0.0.1 "$revision"

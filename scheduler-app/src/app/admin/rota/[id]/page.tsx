@@ -1,3 +1,4 @@
+import { cancellationPreview, cancellationSlots } from "@/lib/mass-cancellation";
 import { utcDateKey } from "@/lib/calendar-date";
 import { PageNotices } from "@/components/page-notices";
 import { DeleteRotaButton } from "@/components/delete-rota-button";
@@ -21,7 +22,7 @@ export default async function RotaServicesPage({ params }: { params: Promise<{ i
   if (!session?.user?.isAdministrator) return <main className="shell"><h1>Administrator access required</h1></main>;
   const { id } = await params;
   const [rota, templates] = await Promise.all([
-    prisma.rota.findUnique({ where: { id }, include: { services: { orderBy: { startsAt: "asc" }, include: { template: { select: { key: true } }, slots: { select: staffingSelect } } } } }),
+    prisma.rota.findUnique({ where: { id }, include: { services: { orderBy: { startsAt: "asc" }, include: { template: { select: { key: true } }, slots: { select: { ...staffingSelect, ...cancellationSlots } } } } } }),
     prisma.serviceTemplate.findMany({ where: { isActive: true, requirements: { some: {} } }, orderBy: { name: "asc" } }),
   ]);
   if (!rota) notFound();
@@ -45,6 +46,6 @@ export default async function RotaServicesPage({ params }: { params: Promise<{ i
     </header>
     <PageNotices id={noticeId} />
     {configuration && <p><a href={`/admin/rota/${rota.id}/configuration`}>Download saved monthly configuration (JSON)</a></p>}
-    <MonthServiceEditor rotaId={rota.id} templates={templates} min={min} max={max} published={rota.state === "PUBLISHED"} deleteAction={canDeleteRota(rota.state) ? <DeleteRotaButton rotaId={rota.id} rotaName={rota.name} massCount={rota.services.length} assignmentCount={rota.services.reduce((total, mass) => total + mass.slots.filter((slot) => slot.assignment).length, 0)} updatedAt={rota.updatedAt.toISOString()} published={rota.state === "PUBLISHED"} /> : undefined} initial={activeMasses.map((service) => ({ id: service.id, name: service.name, date: parishDateKey(service.startsAt), time: serviceTimeValue(service.startsAt), templateId: service.templateId ?? "", liturgicalColor: service.liturgicalColor, cottaStyle: service.cottaStyle, staffingSlots: service.slots, hasAssignments: service.slots.some((slot) => slot.assignment), templateChoices: patternChoices(service.sourceMetadata) }))} />
+    <MonthServiceEditor rotaId={rota.id} templates={templates} min={min} max={max} published={rota.state === "PUBLISHED"} deleteAction={canDeleteRota(rota.state) ? <DeleteRotaButton rotaId={rota.id} rotaName={rota.name} massCount={rota.services.length} assignmentCount={rota.services.reduce((total, mass) => total + mass.slots.filter((slot) => slot.assignment).length, 0)} updatedAt={rota.updatedAt.toISOString()} published={rota.state === "PUBLISHED"} /> : undefined} initial={activeMasses.map((service) => ({ id: service.id, cancellation: cancellationPreview(service, rota.state), name: service.name, date: parishDateKey(service.startsAt), time: serviceTimeValue(service.startsAt), templateId: service.templateId ?? "", liturgicalColor: service.liturgicalColor, cottaStyle: service.cottaStyle, staffingSlots: service.slots, hasAssignments: service.slots.some((slot) => slot.assignment), templateChoices: patternChoices(service.sourceMetadata) }))} />
   </main>;
 }

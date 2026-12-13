@@ -13,8 +13,13 @@ import { MarkUnavailable } from "@/components/mark-unavailable";
 import { logout } from "@/app/auth-actions";
 import { getHouseholdAccount, profileDisplayName as displayName } from "@/lib/household";
 import { availabilityDate, parishDateKey } from "@/lib/parish-time";
+import { cookies } from "next/headers";
+import { NotificationSettings } from "@/components/notification-settings";
+import { prisma } from "@/lib/prisma";
+import { pushBrowserTokenHash, pushDeviceCookie, pushDeviceId, webPushConfig } from "@/lib/push-devices";
 
 const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const registrationDate = new Intl.DateTimeFormat("en-CA", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Vancouver" });
 
 function timeValue(minutes: number | null | undefined) {
   if (minutes === null || minutes === undefined) return "";
@@ -29,6 +34,14 @@ export default async function AccountPage() {
   const account = await getHouseholdAccount(session.user.id);
   if (!account) return <main className="shell"><h1>Enrollment required</h1><p>Your sign-in is not linked to a parish account.</p><form action={logout}><button type="submit">Sign out</button></form></main>;
   const householdProfiles = [account.adultProfile, ...account.managedMinors].filter((profile) => profile !== null);
+  const push = webPushConfig();
+  const browserToken = push ? pushDeviceId((await cookies()).get(pushDeviceCookie)?.value) : undefined;
+  const currentBrowserHash = browserToken ? pushBrowserTokenHash(browserToken) : undefined;
+  const devices = push ? await prisma.pushDevice.findMany({
+    where: { accountId: account.id },
+    select: { id: true, browserTokenHash: true, publicKey: true, createdAt: true },
+    orderBy: { createdAt: "desc" },
+  }) : [];
   return <main className="shell">
     <p><a href="/account">← My Schedule</a></p><header className="page-heading-actions"><h1>Household &amp; Settings</h1></header>
     <div className="grid">
@@ -37,6 +50,13 @@ export default async function AccountPage() {
       </section>
       <section className="card"><h2>Household profiles</h2>{householdProfiles.length === 0 ? <UnlinkedServerProfile embedded accountId={account.id} email={account.email} administrator={session.user.isAdministrator} /> : <ul className="plain-list">{householdProfiles.map((profile) => <li key={profile.id}><span><strong>{displayName(profile)}</strong><small>{profile.kind === "MINOR" ? "Child" : "Adult"} · {profile.status.toLowerCase()}</small></span></li>)}</ul>}</section>
     </div>
+
+    {push && <NotificationSettings publicKey={push.publicKey} devices={devices.map((device) => ({
+      id: device.id,
+      registered: registrationDate.format(device.createdAt),
+      current: device.browserTokenHash === currentBrowserHash,
+      needsReconnect: device.publicKey !== push.publicKey,
+    }))} />}
 
     {householdProfiles.length > 0 && <section className="card" id="availability-settings"><h2>Availability</h2><div className="availability-profiles">{householdProfiles.map((profile) => {
       const rulesByDay = new Map(profile.availabilityRules.map((rule) => [rule.dayOfWeek, rule]));
