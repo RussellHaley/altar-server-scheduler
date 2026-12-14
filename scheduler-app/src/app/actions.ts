@@ -6,7 +6,7 @@ import { calendarUploadLimits } from "@/lib/calendar-upload-limits";
 
 import { QualificationValidationError, setQualification } from "@/lib/qualification-management";
 
-import { monthLabel } from "@/lib/calendar-month";
+import { adminMassCalendarHref, monthLabel } from "@/lib/calendar-month";
 import { standardTorchbearerCount, extendedTorchbearerCount, torchbearerPairSize } from "../../prisma/staffing-rules";
 import { daysPerWeek } from "@/lib/calendar-date";
 import { minutesPerHour } from "@/lib/time-units";
@@ -17,6 +17,7 @@ import { volunteerSignInHref } from "@/lib/sign-in-destination";
 
 import { cancelReviewedMass } from "@/lib/mass-cancellation";
 import { deleteRotaRecord } from "@/lib/rota-deletion";
+import { deleteMassRecord } from "@/lib/mass-deletion";
 import { existingMonthlyRota } from "@/lib/monthly-rota-reservation";
 import { changeTorchbearerPair } from "@/lib/torchbearer-pairs";
 
@@ -610,6 +611,25 @@ export async function deleteRota(_: { success: boolean; message: string }, formD
   revalidatePath("/admin/services/[id]", "page");
   revalidatePath("/volunteer/[id]", "page");
   redirect("/admin/rota?deleted=1");
+}
+
+export async function deleteMass(_: { message: string }, formData: FormData) {
+  let result: Awaited<ReturnType<typeof deleteMassRecord>>;
+  try {
+    const actorId = await requireAdmin();
+    result = await prisma.$transaction((tx) => deleteMassRecord(tx, actorId, Object.fromEntries(formData)));
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+      return { message: "This Mass no longer exists. Refresh the page to see the current rota." };
+    }
+    return { message: scheduleError(error) };
+  }
+  refreshSchedule(result.rotaId, result.serviceId);
+  revalidatePath("/admin/services/[id]", "page");
+  revalidatePath("/admin/servers");
+  revalidatePath("/admin/servers/[id]", "page");
+  if (formData.get("returnTo") === "rota") redirect(`/admin/rota/${encodeURIComponent(result.rotaId)}?massDeleted=1`);
+  redirect(adminMassCalendarHref(result.rotaId, parishDateKey(result.startsAt), true));
 }
 
 export async function unpublishRota(_: { success: boolean; message: string }, formData: FormData) {

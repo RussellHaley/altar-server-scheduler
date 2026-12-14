@@ -336,6 +336,8 @@ Rota heading actions are ordered Import Calendar, Custom Rota, Add Mass, then Ad
 
 Administrators can use Delete Rota on any rota overview or review page, including published and closed rotas. The confirmation shows the Mass and assignment counts, explains published visibility and retained account/profile data, and requires the exact word `delete` before Delete becomes enabled. The server validates the same confirmation and rejects changed rota versions/counts under database locks. Deletion removes Masses, slots, assignments and Mass-specific availability/withdrawal records, retains accounts/profiles/qualifications/whole-day blocks and an audit event, and cannot be undone. Run `npx tsx scripts/test-rota-deletion.ts` only against a migrated isolated database ending in `_test`.
 
+On editable rotas, administrators can delete an individual Mass from its details page or its saved rota row. The confirmation lists affected assignments and Mass-specific availability and withdrawal records. A published Mass or one with related records requires typing `delete`. Run `npx tsx scripts/test-mass-deletion.ts` only against a migrated isolated database ending in `_test`.
+
 
 Mass administration exposes an inline Liturgical Details editor above Altar Servers. Choose colour and cotta, then Save Liturgical Details; Reset discards unsaved choices. Only those two fields change, and closed rotas show read-only controls. The team assignment summary uses the same staffing-policy total as the badge, with bishop-specific duties and clergy counted separately.
 

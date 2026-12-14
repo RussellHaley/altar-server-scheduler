@@ -1,6 +1,12 @@
 import { utcMonthKey, utcDateKey, daysPerWeek, monthsPerYear, mondayWeekdayIndex, calendarYearRange, isoDateFormat } from "@/lib/calendar-date";
 import { parishDateKey } from "./parish-time";
 
+export function adminMassCalendarHref(rotaId: string, day: string, deleted = false) {
+  const query = new URLSearchParams({ rota: rotaId, month: day.slice(0, isoDateFormat.monthLength), day });
+  if (deleted) query.set("massDeleted", "1");
+  return `/admin/calendar?${query}`;
+}
+
 export function parseMonth(value: string | undefined, fallback: string) {
   return value && /^\d{4}-(0[1-9]|1[0-2])$/.test(value) ? value : fallback;
 }

@@ -5,12 +5,10 @@ import { cancelMass } from "@/app/actions";
 import type { CancellationPreview } from "@/lib/mass-cancellation";
 import { busyDialogProps } from "./dialog-behavior";
 import { DialogCloseButton } from "./dialog-close-button";
-import { TrashButton } from "./trash-button";
 import { ButtonSpinner } from "./button-spinner";
 
-export function CancelMassButton({ preview, iconOnly, disabled }: {
+export function CancelMassButton({ preview, disabled }: {
   preview: CancellationPreview;
-  iconOnly?: boolean;
   disabled?: boolean;
 }) {
   const id = useId();
@@ -35,9 +33,8 @@ export function CancelMassButton({ preview, iconOnly, disabled }: {
     });
   }
   return <>
-    {iconOnly
-      ? <TrashButton {...trigger} label={`Cancel ${preview.name} on ${preview.when}`} help={help} />
-      : <button {...trigger} type="button" className="quiet-button" data-tooltip={help}>Cancel Mass</button>}
+    <button {...trigger} type="button" className="quiet-button" data-tooltip={help}
+      aria-label={`Cancel Mass: ${preview.name}, ${preview.when}`}>Cancel Mass</button>
     <dialog ref={dialog} id={id} className="app-dialog" aria-labelledby={`${id}-title`} aria-describedby={`${id}-warning`} {...busyDialogProps(pending)}>
       <div className="dialog-heading">
         <h2 id={`${id}-title`}>Cancel this Mass?</h2>

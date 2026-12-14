@@ -13,6 +13,7 @@ import { TimeField } from "./time-field";
 import { inputLimits } from "@/lib/input-limits";
 
 import { MassRowActions } from "./mass-row-actions";
+import { DeleteMassControl, type DeleteMassTarget } from "./delete-mass-control";
 import { NavigationIcon } from "./navigation-icon";
 import { LoadingLink } from "./loading-link";
 import { StaffingBadge } from "./staffing-badge";
@@ -26,7 +27,7 @@ import { useShortDates } from "./use-short-dates";
 import { ServiceDateField, readableDate } from "@/components/service-date-field";
 import type { TemplateChoice } from "@/components/service-form";
 
-type EditableService = { cancellation?: CancellationPreview; id: string; name: string; date: string; time: string; templateId: string; liturgicalColor?: string | null; cottaStyle?: string | null; staffingSlots: StaffingSlot[]; hasAssignments: boolean; templateChoices?: string[] };
+type EditableService = { id: string; name: string; date: string; time: string; templateId: string; liturgicalColor?: string | null; cottaStyle?: string | null; staffingSlots: StaffingSlot[]; hasAssignments: boolean; templateChoices?: string[]; cancellation?: CancellationPreview; deletion?: DeleteMassTarget };
 const editableFields = ["name", "date", "time", "templateId"] as const;
 const differs = (row: EditableService, baseline: EditableService) => editableFields.some((key) => row[key] !== baseline[key]);
 export function MonthServiceEditor({ rotaId, initial, templates, min, max, published, deleteAction }: { rotaId: string; initial: EditableService[]; templates: TemplateChoice[]; min: string; max: string; published: boolean; deleteAction?: ReactNode }) {
@@ -57,8 +58,11 @@ export function MonthServiceEditor({ rotaId, initial, templates, min, max, publi
       <TimeField label="Mass time" form={formId} required value={row.time} onValueChange={(time) => update(row.id, { time })} />
       <TextField select label={"Mass form"} details={<>{row.hasAssignments && <span className="field-help">Form locked while servers are assigned.</span>}</>} required value={row.templateId} disabled={row.hasAssignments} onChange={(event) => update(row.id, { templateId: event.target.value })}>{templates.filter((template) => !row.templateChoices || (template.key && row.templateChoices.includes(template.key))).map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}</TextField>
       <div className="month-service-name-field"><TextField label="Mass name" fieldClassName="month-service-name-field" placeholder={inputPlaceholders.massName} required maxLength={inputLimits.massName} value={row.name} onChange={(event) => update(row.id, { name: event.target.value })} /></div>
-      <MassRowActions><div className="mass-row-buttons"><LoadingLink href={`/admin/services/${row.id}`} className="quiet-button quiet-button-navy service-positions-link" aria-label={`Serving positions for ${row.name}, ${readableDate(row.date)}`} pendingLabel="Opening Mass…" help="Manage the serving positions for this Mass."><NavigationIcon name="people" /><span>Serving Positions</span></LoadingLink>
-        {row.cancellation && <CancelMassButton preview={row.cancellation} iconOnly disabled={pending} />}
+      <MassRowActions><div className="month-service-action-buttons">
+        <LoadingLink href={`/admin/services/${row.id}`} className="quiet-button quiet-button-navy service-positions-link" aria-label={`Serving positions for ${row.name}, ${readableDate(row.date)}`} pendingLabel="Opening Mass…" help="Manage the serving positions for this Mass."><NavigationIcon name="people" /><span>Serving Positions</span></LoadingLink>
+        {row.cancellation && <CancelMassButton preview={row.cancellation} disabled={pending} />}
+        {row.deletion && <DeleteMassControl {...row.deletion} returnTo="rota"
+          blockedReason={pending ? "Wait for saving to finish." : changes.length ? "Save or revert the rota edits before deleting a Mass." : undefined} />}
       </div></MassRowActions>
     </article>} />
     <FormFeedback result={state} />
