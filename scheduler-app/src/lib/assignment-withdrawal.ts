@@ -1,3 +1,4 @@
+import { recordMassNotice } from "./schedule-notices";
 import { Prisma } from "@prisma/client";
 import { AssignmentValidationError, savePositionAssignment } from "./assignment-management";
 import { assignmentUnavailable, massAvailabilityInclude } from "./mass-availability";
@@ -27,6 +28,7 @@ export async function withdrawAssignment(tx: Prisma.TransactionClient, accountId
   const options = await withdrawalOptions(tx, accountId, serviceId);
   if (options.assignmentId !== assignmentId) throw new AssignmentValidationError(options.assignmentId ? "Your assignment changed. Close this dialog and review your current role." : options.message, serviceId);
   const assignment = await tx.assignment.findUniqueOrThrow({ where: { id: assignmentId } });
+  await recordMassNotice(tx, serviceId, "withdrawal", { admins: true, profileIds: [assignment.profileId] });
   if (replacement.profileId) {
     if (!replacement.agreed) throw new AssignmentValidationError("Confirm that your replacement has agreed to serve.", serviceId);
     const candidate = options.replacements?.find((profile) => profile.id === replacement.profileId);

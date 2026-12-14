@@ -55,6 +55,7 @@ export function AccountSidebar({ isAdministrator, pendingApprovalCount = 0, sche
           <SidebarLink href="/admin/rota" current={pathname.startsWith("/admin/rota") || pathname.startsWith("/admin/services")} icon="list" label="Rotas & Masses" />
           {schedulingAssistantEnabled && <SidebarLink href="/admin/scheduling-assistant" current={pathname === "/admin/scheduling-assistant"} icon="chat" label="Scheduling Assistant" />}
           <SidebarLink href="/admin/scheduling-batches" current={pathname.startsWith("/admin/scheduling-batches")} icon="availability" label="Approvals" notificationCount={pendingApprovalCount} />
+          <SidebarLink href="/admin/notices" current={pathname.startsWith("/admin/notices")} icon="calendar" label="Schedule Notices" />
           <SidebarLink href="/admin/calendar" current={pathname.startsWith("/admin/calendar")} icon="calendar" label="Calendar" />
           <SidebarLink href="/admin/servers" current={pathname.startsWith("/admin/servers")} icon="people" label="Servers" />
           <SidebarLink href="/admin/accounts" current={pathname.startsWith("/admin/accounts")} icon="user" label="Accounts" />

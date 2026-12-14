@@ -1,3 +1,7 @@
+import { UrgentTextForm } from "@/components/urgent-text-form";
+import { consentWording, smsMode } from "@/lib/urgent-texts";
+import { savePreferences } from "./notice-actions";
+import { DeviceSessions } from "@/components/device-sessions";
 import { PhoneField } from "@/components/phone-field";
 import { TextField } from "@/components/text-field";
 import { inputLimits } from "@/lib/input-limits";
@@ -51,6 +55,14 @@ export default async function AccountPage() {
       <section className="card"><h2>Household profiles</h2>{householdProfiles.length === 0 ? <UnlinkedServerProfile embedded accountId={account.id} email={account.email} administrator={session.user.isAdministrator} /> : <ul className="plain-list">{householdProfiles.map((profile) => <li key={profile.id}><span><strong>{displayName(profile)}</strong><small>{profile.kind === "MINOR" ? "Child" : "Adult"} · {profile.status.toLowerCase()}</small></span></li>)}</ul>}</section>
     </div>
 
+    <section className="card"><h2>Schedule notification preferences</h2><form className="form" action={savePreferences}>
+      <label><input type="checkbox" name="email" defaultChecked={account.emailNotices} /> Email schedule changes</label>
+      <label><input type="checkbox" name="remind" defaultChecked={account.servingReminders} /> Remind me before serving</label>
+      <label><input type="checkbox" name="cover" defaultChecked={account.coverRequests} /> Receive requests for cover</label>
+      <button>Save Preferences</button></form>
+      {(smsMode() !== "paused" || Boolean(account.smsConsentAt)) && <UrgentTextForm wording={consentWording} enabled={Boolean(account.smsConsentAt)} />}
+    </section>
+    <DeviceSessions />
     {push && <NotificationSettings publicKey={push.publicKey} devices={devices.map((device) => ({
       id: device.id,
       registered: registrationDate.format(device.createdAt),

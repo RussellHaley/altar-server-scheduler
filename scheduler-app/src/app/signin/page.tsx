@@ -1,3 +1,5 @@
+import { IssueAccess } from "@/components/device-access-forms";
+import { emailEnabled } from "@/lib/parish-email";
 import { signInDestination } from "@/lib/sign-in-destination";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
@@ -24,7 +26,8 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
       {google && <form action={googleSignIn} className="form"><input type="hidden" name="returnTo" value={destination} /><button type="submit">Sign In With Google</button></form>}
       {google && local && <div className="auth-method-divider"><span>or use your email</span></div>}
       {local && <LocalSignInForm returnTo={destination} emails={emails} submitLabel="Sign In" trial={trial} />}
-      {!google && !local && <p className="auth-notice">Sign-in is not available yet. Please contact your scheduler.</p>}
+      <a className="quiet-button" href="/access">Enter a Parish Sign-In Code</a>
+      {emailEnabled() && <IssueAccess intent="recover" label="Email a Sign-In Code" />}
       <footer className="auth-footer"><LoadingLink href="/?calendar=1" className="quiet-button auth-public-link" pendingLabel="Opening Parish Rota…"><NavigationIcon name="calendar" />View Parish Rota</LoadingLink><p><a href="/help#install-scheduler">Install Scheduler App</a></p>{!trial && <p>For a new account, ask the parish scheduler for an invitation.</p>}</footer>
     </section>
   </main>;

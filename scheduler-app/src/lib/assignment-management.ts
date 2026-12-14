@@ -1,3 +1,4 @@
+import { recordMassNotice } from "./schedule-notices";
 import { assignmentUnavailable, massAvailabilityInclude, type AssignmentAvailability } from "./mass-availability";
 import { Prisma } from "@prisma/client";
 import { canEditRota } from "./rota-state";
@@ -46,16 +47,21 @@ export async function savePositionAssignment(tx: Prisma.TransactionClient, slotI
     const positionName = positionLabel(duplicate.slot);
     throw new AssignmentValidationError(`${profile.firstName} ${profile.lastName} is already assigned as ${positionName} at this Mass. Choose another server, or clear that assignment first.`, slot.serviceId);
   }
+  await tx.scheduleNotice.updateMany({ where: { eventKey: { startsWith: "cover/" + slot.id + "/" }, withdrawnAt: null }, data: { withdrawnAt: new Date() } });
   await tx.positionSlot.update({ where: { id: slot.id }, data: { state: "ASSIGNED" } });
   const assignment = await tx.assignment.upsert({ where: { slotId }, update: { profileId, assignedById: actorId }, create: { slotId, profileId, assignedById: actorId } });
   // Filling a position permanently closes earlier withdrawal Undo opportunities for it.
   await tx.assignmentWithdrawal.updateMany({ where: { slotId: slot.id, closedAt: null }, data: { closedAt: new Date() } });
+  if (slot.assignment?.profileId !== profileId) await recordMassNotice(tx, slot.serviceId, "assignment", {
+    profileIds: slot.assignment ? [slot.assignment.profileId, profileId] : [profileId],
+  });
   return { assignment, slotHadAssignment: Boolean(slot.assignment), previousProfileId: slot.assignment?.profileId, serviceId: slot.serviceId };
 }
 
 export async function clearPositionAssignment(tx: Prisma.TransactionClient, slotId: string, actorId: string) {
-  const assignment = await tx.assignment.findUnique({ where: { slotId } });
+  const assignment = await tx.assignment.findUnique({ where: { slotId }, include: { slot: { select: { serviceId: true } } } });
   if (!assignment) return;
+  await recordMassNotice(tx, assignment.slot.serviceId, "assignment", { profileIds: [assignment.profileId] });
   await tx.assignment.delete({ where: { id: assignment.id } });
   await tx.positionSlot.update({ where: { id: slotId }, data: { state: "OPEN" } });
   await tx.auditEvent.create({ data: {

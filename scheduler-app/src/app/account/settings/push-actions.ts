@@ -6,13 +6,14 @@ import { auth } from "@/auth";
 import { disconnectPushDevice, pushBrowserTokenHash, pushDeviceCookie, pushDeviceId, registerPushDevice, sendTestPush, webPushConfig } from "@/lib/push-devices";
 
 export async function connectNotificationDevice(subscription: unknown) {
-  const accountId = (await auth())?.user?.id;
+  const user = (await auth())?.user;
+  const accountId = user?.id;
   const config = webPushConfig();
-  if (!accountId || !config) return "unavailable";
+  if (!accountId || !user?.deviceSessionId || !config) return "unavailable";
 
   const jar = await cookies();
   const id = pushDeviceId(jar.get(pushDeviceCookie)?.value) ?? randomUUID();
-  const result = await registerPushDevice(accountId, pushBrowserTokenHash(id), subscription, config.publicKey);
+  const result = await registerPushDevice(accountId, pushBrowserTokenHash(id), subscription, config.publicKey, user.deviceSessionId);
   if (result === "connected") {
     jar.set(pushDeviceCookie, id, {
       httpOnly: true,

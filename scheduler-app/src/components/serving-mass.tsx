@@ -33,7 +33,7 @@ export function ServingMass({ assignments, profiles, ownProfileId, showNames }: 
         {availability.unavailable && <p className="serving-replacement-note">Still assigned for this Mass. Contact the scheduler to arrange a replacement.</p>}
       </li>;
     })}</ul>
-    <header className="mass-summary"><div className="mass-summary-topline"><p className="mass-start"><span className="visually-hidden">Mass start time: </span><time dateTime={service.startsAt.toISOString()}>{massTime(service.startsAt)}</time></p><StaffingBadge startsAt={service.startsAt} serviceId={service.id} status={massStaffing(service.template?.key, service.slots)} /></div><p className="serving-muted mass-summary-title">{service.name}</p><MassLiturgicalDetails colour={service.liturgicalColor} cottaStyle={service.cottaStyle} /></header>
+    <header className="mass-summary"><div className="mass-summary-topline"><p className="mass-start"><span className="visually-hidden">Mass start time: </span><time dateTime={service.startsAt.toISOString()}>{massTime(service.startsAt)}</time></p><StaffingBadge startsAt={service.startsAt} serviceId={service.id} status={massStaffing(service.template?.key, service.slots)} /></div><p className="serving-muted mass-summary-title">{service.name}{service.location && <> · {service.location}</>}</p><MassLiturgicalDetails colour={service.liturgicalColor} cottaStyle={service.cottaStyle} /></header>
     </div>
   </article>;
 }

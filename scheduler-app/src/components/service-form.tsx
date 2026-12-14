@@ -27,11 +27,12 @@ import { ServiceDateField, readableDate, readableTime } from "@/components/servi
 export type TemplateChoice = { id: string; key: string | null; name: string };
 export function ServiceForm({ rotaId, templates, initial, min, max, configuration, published = false, onSaved, onPendingChange, onCancel, onStage }: {
   rotaId: string; templates: TemplateChoice[]; min: string; max: string; configuration?: MonthlyConfiguration | null; published?: boolean; onSaved?: (serviceId: string) => void; onPendingChange?: (pending: boolean) => void; onCancel?: () => void; onStage?: (details: MassDetailsDraft) => void;
-  initial: { liturgicalColor?: string | null; cottaStyle?: string | null; id?: string; name: string; date: string; time: string; templateId: string; ruleId?: string; hasAssignments?: boolean };
+  initial: { location?: string; liturgicalColor?: string | null; cottaStyle?: string | null; id?: string; name: string; date: string; time: string; templateId: string; ruleId?: string; hasAssignments?: boolean };
 }) {
   const [state, action, pending] = useActionState(initial.id ? editService : createServiceFromTemplate, { success: false, message: "" });
   useEffect(() => { if (state.success && "serviceId" in state && state.serviceId) onSaved?.(state.serviceId); }, [state, onSaved]);
   useEffect(() => { onPendingChange?.(pending); return () => onPendingChange?.(false); }, [pending, onPendingChange]);
+  const [location, setLocation] = useState(initial.location ?? "");
   const [name, setName] = useState(initial.name), [date, setDate] = useState(initial.id ? initial.date : extraMassDate(min, max, initial.date)), [time, setTime] = useState(initial.time || (initial.id ? "" : extraMassTime)), [templateId, setTemplate] = useState(initial.templateId || (initial.id ? "" : templates.find((template) => template.key === extraMassTemplate)?.id ?? ""));
   const [colour, setColour] = useState(initial.liturgicalColor ?? ""), [cottaStyle, setCottaStyle] = useState(initial.cottaStyle ?? "");
   const initialPattern = configuration?.rules.find((rule) => rule.id === initial.ruleId);
@@ -47,13 +48,14 @@ export function ServiceForm({ rotaId, templates, initial, min, max, configuratio
   };
   return <form action={onStage ? undefined : action} className="service-editor-form" onSubmit={onStage ? (event) => {
     event.preventDefault();
-    if (!wrongWeekday || oneOff) onStage({ name, date, time, templateId });
+    if (!wrongWeekday || oneOff) onStage({ name, date, time, templateId, location: location.trim() });
   } : undefined}>
     <input type="hidden" name="rotaId" value={rotaId} />{initial.id && <input type="hidden" name="serviceId" value={initial.id} />}
     <fieldset className="service-form-fields" disabled={pending}>
     {published && !onStage && <p className="service-form-notice">This rota is published. Saved changes will be visible immediately.</p>}
     {configuration && <TextField select label={"Usual Mass pattern"} value={patternId} onChange={(event) => { const rule = configuration.rules.find((candidate) => candidate.id === event.target.value); setPattern(event.target.value); setCustomTime(false); setOneOff(false); if (rule) { setName(rule.name); applyDefaults(rule, date); } }}><option value="">One-off / custom Mass</option>{configuration.rules.map((rule) => <option key={rule.id} value={rule.id}>{rule.name}</option>)}</TextField>}
     <div className="service-editor-fields"><TextField label="Mass name" name="name" placeholder={inputPlaceholders.massName} required maxLength={inputLimits.massName} value={name} onChange={(event) => setName(event.target.value)} />
+      <TextField label="Mass location" name="location" maxLength={120} value={location} onChange={e => setLocation(e.target.value)} />
       <label>Mass form{initial.hasAssignments ? <><input type="hidden" name="templateId" value={templateId} /><select value={templateId} disabled><option value={templateId}>{templates.find((template) => template.id === templateId)?.name ?? "Existing form"}</option></select><span className="field-help">Clear assignments before changing the form.</span></> : <select name="templateId" required value={templateId} onChange={(event) => setTemplate(event.target.value)}><option value="">Choose a Mass form</option>{templates.filter((template) => !pattern?.templateChoices || (template.key && pattern.templateChoices.includes(template.key))).map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}</select>}</label>
       <ServiceDateField name="date" value={date} min={min} max={max} onChange={(value) => { setDate(value); if (pattern && !customTime && /^\d{4}-\d{2}-\d{2}$/.test(value)) applyDefaults(pattern, value); }} />
       <TimeField label="Mass time" name="time" required value={time} onValueChange={(time) => { setTime(time); setCustomTime(true); }} />

@@ -63,6 +63,24 @@ model UserAccount {
   schedulerChatFeedback        SchedulerChatFeedback[]
   schedulerChat                SchedulerChat?
   pushDevices                  PushDevice[]
+  sessions                      DeviceSession[]
+  signInGrants                  SignInGrant[]
+  notices                       HouseholdNotice[]
+  emailNotices                  Boolean @default(true)
+  servingReminders              Boolean @default(false)
+  coverRequests                 Boolean @default(false)
+  smsNumber                     String?
+  smsConsentAt                  DateTime?
+  smsConsentText                String?
+  smsWithdrawnAt                DateTime?
+  smsVerificationAt             DateTime?
+  adminPasswordHash             String?
+  passwordApprovedBy            String?
+  passwordApprovalExpiresAt     DateTime?
+  passwordAttempts              Int @default(0)
+  passwordWindow                DateTime?
+  verifiedEmail                 String?
+  disabledAt                    DateTime?
   lastPushTestAt                DateTime?
   createdAt                    DateTime               @default(now())
   updatedAt                    DateTime               @updatedAt
@@ -290,6 +308,7 @@ model ServiceTemplateRequirement {
 }
 
 model Service {
+  location         String?
   id               String                @id @default(cuid())
   rotaId           String
   rota             Rota                  @relation(fields: [rotaId], references: [id], onDelete: Cascade)
@@ -424,4 +443,92 @@ model AssignmentWithdrawal {
 
   @@index([profileId, closedAt])
   @@index([slotId, closedAt])
+}
+
+model DeviceSession {
+  id            String      @id @default(uuid())
+  accountId     String
+  account       UserAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  createdAt     DateTime    @default(now())
+  expiresAt     DateTime
+  childProfileId String?
+  browserHash   String?
+  grants        SignInGrant[]
+  @@index([accountId])
+}
+
+model SignInGrant {
+  id            String      @id @default(uuid())
+  tokenHash     String      @unique
+  accountId     String
+  account       UserAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  issuerId      String?
+  issuer        DeviceSession? @relation(fields: [issuerId], references: [id], onDelete: Cascade)
+  childProfileId String?
+  claimHash     String?
+  approvalHash  String?
+  approvedAt    DateTime?
+  attempts      Int @default(0)
+  purpose       String
+  email         String?
+  expiresAt     DateTime
+  createdAt     DateTime    @default(now())
+  @@index([accountId, purpose, createdAt])
+}
+
+model ScheduleNotice {
+  id            String      @id @default(cuid())
+  eventKey      String      @unique
+  kind          String
+  serviceId     String?
+  rotaId        String?
+  previousLocation String?
+  location      String?
+  previousStart DateTime?
+  deliveryScope String @default("offline")
+  directContacts String[] @default([])
+  withdrawnAt   DateTime?
+  massName      String
+  startsAt      DateTime
+  createdAt     DateTime    @default(now())
+  recipients    HouseholdNotice[]
+}
+
+model HouseholdNotice {
+  id            String      @id @default(cuid())
+  eventId       String
+  event         ScheduleNotice @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  accountId     String
+  account       UserAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  profileIds    String[] @default([])
+  withheldAt    DateTime?
+  callerId      String?
+  confirmedAt   DateTime?
+  smsSnapshot   String?
+  readAt        DateTime?
+  deliveries    NoticeDelivery[]
+  @@unique([eventId, accountId])
+  @@index([accountId, readAt])
+}
+
+model NoticeDelivery {
+  id            String      @id @default(cuid())
+  noticeId      String
+  notice        HouseholdNotice @relation(fields: [noticeId], references: [id], onDelete: Cascade)
+  channel       String
+  destination   String
+  status        String      @default("queued")
+  providerId    String?     @unique
+  attempts      Int         @default(0)
+  nextAttemptAt DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  @@unique([noticeId, channel, destination])
+  @@index([status, nextAttemptAt])
+}
+
+
+model NoticeSettings {
+  id      String @id
+  paused  Boolean @default(false)
+  checkedAt DateTime?
 }

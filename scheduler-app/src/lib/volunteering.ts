@@ -1,3 +1,4 @@
+import { recordMassNotice } from "./schedule-notices";
 import { isoDateFormat } from "@/lib/calendar-date";
 import { Prisma } from "@prisma/client";
 import { clergyRoles } from "../../prisma/staffing-rules";
@@ -54,6 +55,7 @@ export async function volunteerForPosition(tx: Prisma.TransactionClient, account
   const choice = options.choices.find((candidate) => candidate.id === slotId);
   if (!choice) throw new AssignmentValidationError(options.choices.length ? "That position is no longer available. Choose another position." : options.message, serviceId);
   const profile = await tx.serverProfile.findFirstOrThrow({ where: { accountId, kind: "ADULT", status: "ACTIVE" } });
+  await recordMassNotice(tx, serviceId, "volunteer", { admins: true, profileIds: [] });
   const result = await savePositionAssignment(tx, slotId, profile.id, accountId);
   await tx.auditEvent.create({ data: { actorId: accountId, entityType: "Assignment", entityId: result.assignment.id, action: "volunteer", summary: `Volunteered as ${choice.label}`, metadata: { serviceId, profileId: profile.id, slotId } } });
   return { ...result, role: choice.label, profileId: profile.id };

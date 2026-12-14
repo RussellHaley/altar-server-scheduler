@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { createDeviceSession, redeemGrant, revokeDevices } from "@/lib/device-access";
 import { googleSignInConfigured, localInvitationLoginEnabled, trialSignInEnabled } from "@/lib/sign-in-configuration";
 import { hashEnrollmentToken, isInvitationUsable } from "@/lib/enrollment";
 import { accountName, accountNameMissing } from "@/lib/account-name";
@@ -34,17 +36,19 @@ async function ensureDomainAccount(user: { id?: string; email?: string | null; n
       data: {
         displayName: accountNameMissing(account.displayName, email) && user.name ? user.name : account.displayName,
         ...(authUserId ? { authUserId } : {}),
-        ...(adminEmails.has(email) ? { isAdministrator: true } : {}),
+
       },
     });
     return;
   }
 
   if (!adminEmails.has(email)) return;
+  if (await prisma.auditEvent.count({ where: { action: "contact", entityType: "UserAccount",
+    metadata: { path: ["retiredEmailHash"], equals: hashEnrollmentToken(email) } } })) return;
 
   await prisma.userAccount.upsert({
     where: { email },
-    update: { isAdministrator: true },
+    update: {},
     create: {
       email,
       displayName: user.name || email,
@@ -60,6 +64,17 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   session: { strategy: "jwt" },
   pages: { signIn: "/signin", error: "/signin" },
   providers: [
+    Credentials({
+      id: "device-access", name: "Parish sign-in code",
+      credentials: { token: {}, claim: {} },
+      async authorize(input) {
+        const access = await redeemGrant(String(input.token ?? ""), String(input.claim ?? ""), await currentPushDevice());
+        if (!access) return null;
+        return { id: access.device.id, deviceSessionId: access.device.id,
+          email: access.device.childProfileId ? null : access.account.email,
+          name: access.device.childProfileId ? "Serving schedule" : access.account.displayName };
+      },
+    }),
     ...(googleSignInConfigured() ? [Google] : []),
     ...(trialSignInEnabled() ? [Credentials({
       id: "trial-login",
@@ -96,7 +111,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
   callbacks: {
-    async signIn({ user }) {
+    async signIn({ user, account }) {
+      if (account?.provider === "device-access") {
+        const device = await currentPushDevice();
+        if (device) await disconnectPushBrowser(device, user.email ?? undefined);
+        return true;
+      }
+      if (user.email && await prisma.userAccount.count({ where: { email: user.email.toLowerCase(), disabledAt: { not: null } } })) return false;
       await ensureDomainAccount(user);
       const device = await currentPushDevice();
       if (device && user.email) await disconnectPushBrowser(device, user.email);
@@ -104,19 +125,32 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     },
     async jwt({ token, user, account }) {
       if (account) token.localSignIn = account.provider === "dev-login";
-      const email = user?.email ?? token.email;
-      if (email) {
-        const account = await prisma.userAccount.findUnique({ where: { email: email.toLowerCase() } });
-        token.domainAccountId = account?.id;
-        token.isAdministrator = account?.isAdministrator ?? false;
-      } else {
-        token.domainAccountId = undefined;
-        token.isAdministrator = false;
+      if (user && account) {
+        token.deviceSessionId = user.deviceSessionId ?? randomUUID();
+        if (!user.deviceSessionId && user.email) {
+          const owner = await prisma.userAccount.findUnique({ where: { email: user.email.toLowerCase() } });
+          if (owner?.disabledAt) return null;
+          if (owner) {
+            const browserHash = await currentPushDevice();
+            const id = token.deviceSessionId;
+            await prisma.$transaction(tx => createDeviceSession(tx, owner.id, browserHash, id));
+          } else token.pendingEnrollment = true;
+        }
       }
+      if (!token.deviceSessionId) return null;
+      const device = await prisma.deviceSession.findUnique({ where: { id: token.deviceSessionId }, include: { account: true } });
+      if (!device && token.pendingEnrollment && token.email && !await prisma.userAccount.count({ where: { email: token.email.toLowerCase() } })) return token;
+      if (!device || device.expiresAt <= new Date() || device.account.disabledAt) return null;
+      token.pendingEnrollment = false;
+      token.childProfileId = device.childProfileId ?? undefined;
+      token.domainAccountId = device.childProfileId ? undefined : device.accountId;
+      token.isAdministrator = !device.childProfileId && device.account.isAdministrator;
       return token;
     },
     async session({ session, token }) {
       if (session.user) {
+        session.user.deviceSessionId = token.deviceSessionId;
+        session.user.childProfileId = token.childProfileId;
         session.user.id = String(token.domainAccountId ?? "");
         session.user.isAdministrator = Boolean(token.isAdministrator);
         session.user.localSignIn = token.localSignIn === true;
@@ -125,9 +159,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     },
   },
   events: {
-    async signOut() {
-      const device = await currentPushDevice();
-      if (device) await disconnectPushBrowser(device);
+    async signOut(message) {
+      if ("token" in message && message.token?.deviceSessionId) {
+        const id = message.token.deviceSessionId;
+        const device = await prisma.deviceSession.findUnique({ where: { id } });
+        if (device) await prisma.$transaction(tx => revokeDevices(tx, device.accountId, id));
+      }
     },
   },
 });

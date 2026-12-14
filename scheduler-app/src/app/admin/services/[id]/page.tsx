@@ -1,3 +1,4 @@
+import { requestSlotCover } from "@/app/admin/notices/actions";
 import { cancellationPreview } from "@/lib/mass-cancellation";
 import { CancelMassButton } from "@/components/cancel-mass-button";
 import { utcDateKey } from "@/lib/calendar-date";
@@ -39,6 +40,7 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
     <h1>{service.name} · Cancelled</h1>
     <p>{massDate(service.startsAt)} at {massTime(service.startsAt)}</p>
     <p role="status">This Mass has been cancelled. Saved assignments are kept in the history.</p>
+    <p><a href="/admin/notices">Review deliveries and personal contacts</a></p>
     <LoadingLink href={`/admin/rota/${service.rotaId}`} pendingLabel="Opening…">Return to {service.rota.name}</LoadingLink>
   </main>;
   const cancellation = cancellationPreview(service, service.rota.state);
@@ -78,7 +80,7 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
       })),
     };
   };
-  const initialDetails = { name: service.name, date: currentDay, time: serviceTimeValue(service.startsAt), templateId: service.templateId ?? "" };
+  const initialDetails = { name: service.name, location: service.location ?? "", date: currentDay, time: serviceTimeValue(service.startsAt), templateId: service.templateId ?? "" };
   const savedProfiles = Object.fromEntries(service.slots.flatMap((slot) => slot.assignment ? [[slot.id, slot.assignment.profileId]] : []));
   return <main className="shell mass-admin-page">
     <Breadcrumbs items={[{ label: "Rotas & Masses", href: "/admin/rota" }, { label: service.rota.name, href: `/admin/rota/${service.rotaId}` }, { label: `${service.name} · Serving positions` }]} />
@@ -139,5 +141,8 @@ export default async function ServicePage({ params }: { params: Promise<{ id: st
         </>} />
     </section>
     </MassPageEditor>
+  {service.rota.state === "PUBLISHED" && service.startsAt > new Date() && <section className="card"><h2>Request cover</h2>
+    {service.slots.filter(s => s.state === "OPEN" && !s.assignment && !clergyRoles.includes(s.requirement.role.abbreviation)).map(s =>
+      <form key={s.id} action={requestSlotCover}><input type="hidden" name="slot" value={s.id} /><button>Request Cover for {s.requirement.role.name} {s.slotNumber}</button></form>)}</section>}
   </main>;
 }

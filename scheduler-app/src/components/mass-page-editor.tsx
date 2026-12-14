@@ -3,6 +3,7 @@
 import { createContext, useActionState, useCallback, useContext, useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { extendedTorchbearerCount } from "../../prisma/staffing-rules";
+import { previewMassChangeTexts } from "@/app/admin/notices/actions";
 import { saveMassPage } from "@/app/actions";
 import { cottaStyleOption } from "@/lib/mass-appearance-options";
 import { liturgicalColour } from "@/lib/liturgical-colour";
@@ -16,7 +17,7 @@ import { LoadingLink } from "./loading-link";
 
 type MassNavigation = { href: string; help: string };
 
-export type MassDetailsDraft = { name: string; date: string; time: string; templateId: string };
+export type MassDetailsDraft = { location: string; name: string; date: string; time: string; templateId: string };
 type AssignmentDraft = { slotId: string; profileId: string | null; expectedProfileId: string | null; movedFrom?: string };
 export type PairDraft = { expectedCount: string; targetCount: string; extraAssignments: { id: string; profileId: string }[]; removedSlots: string[] };
 type EditorState = {
@@ -57,6 +58,18 @@ export function MassPageEditor({ serviceId, editable, initialDetails, liturgical
   const [colour, setColour] = useState<string>();
   const [cotta, setCotta] = useState<string>();
   const [details, setDetails] = useState<MassDetailsDraft>();
+  const [texts, setTexts] = useState<Awaited<ReturnType<typeof previewMassChangeTexts>>>(null);
+  const [smsRevision, setSmsRevision] = useState<string>();
+  useEffect(() => {
+    let current = true;
+    setSmsRevision(undefined);
+    setTexts(null);
+    if (details) void previewMassChangeTexts(serviceId, details.date, details.time, details.location).then(result => {
+      if (current) setTexts(result);
+    }).catch(() => {});
+    return () => { current = false; };
+  }, [details, serviceId]);
+
   const [pair, setPair] = useState<PairDraft>();
   const [assignments, setAssignments] = useState<Record<string, AssignmentDraft>>({});
   const [state, action, pending] = useActionState(saveMassPage, { success: false, message: "" });
@@ -196,13 +209,16 @@ export function MassPageEditor({ serviceId, editable, initialDetails, liturgical
     {editable && <form ref={footer} className="month-save-bar mass-save-bar" method="post" onSubmit={(event) => submitControlledForm(event, action, !dirty || pending)}>
       <div className="mass-save-inner">
         <input type="hidden" name="changes" value={JSON.stringify({
-          serviceId, details, pair, appearance,
+          serviceId, details, pair, appearance, smsRevision,
           assignments: activeAssignments.map(({ slotId, profileId, expectedProfileId }) => ({ slotId, profileId, expectedProfileId })),
         })} />
         <div ref={footerControls} tabIndex={-1} role="group" aria-label="Mass changes" className="mass-save-controls">
           <div className="mass-save-status">
             {result?.message && (!result.success || !dirty) && <p className={result.success ? undefined : "form-error"} role={result.success ? "status" : "alert"}>{result.message}</p>}
             {dirty && <p>Unsaved changes</p>}
+            {dirty && texts?.qualifies && <div><p>{texts.body}</p><p>{texts.count} recipients · {texts.segments} estimated segments</p>
+              {texts.calls.length > 0 && <p>Needs a call: {texts.calls.join(", ")}</p>}
+              {texts.count > 0 && <label><input type="checkbox" checked={smsRevision === texts.revision} onChange={e => setSmsRevision(e.target.checked ? texts.revision : undefined)} />Send urgent text</label>}</div>}
           </div>
           <p className="visually-hidden" role="status">{!dirty && discardedResult === state ? "Changes discarded." : ""}</p>
           <div className="mass-save-actions">

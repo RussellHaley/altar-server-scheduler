@@ -1,3 +1,4 @@
+import { CreateParishAccount } from "@/components/create-parish-account";
 import { invitationStatus, invitationValidityDays } from "@/lib/enrollment-policy";
 import { CopyLink } from "@/components/copy-link";
 import { InvitationsTable } from "@/components/invitations-table";
@@ -36,7 +37,7 @@ export default async function AccountAdminPage({ searchParams }: { searchParams:
   const needsName = currentAccount && accountNameMissing(accountName(currentAccount), currentAccount.email);
   const now = new Date();
   return <main className="shell accounts-page">
-    <header className="page-heading-actions"><div className="page-title-with-help"><h1>Accounts</h1><InfoPopover id="accounts-help" title="About Accounts" label="About Accounts"><p>Manage sign-in accounts, contact details, access and server profiles.</p><p>Invite an adult using their email address. Invitation links work only for that address and expire after {invitationValidityDays} days. Parents can manage children through their own account.</p></InfoPopover></div><CreateInvitationDialog profiles={profiles.map((profile) => ({ id: profile.id, name: `${profile.firstName} ${profile.lastName}` }))} today={parishDateKey(new Date())} needsName={Boolean(needsName)} completionKey={createdToken} /></header>
+    <header className="page-heading-actions"><div className="page-title-with-help"><h1>Accounts</h1><InfoPopover id="accounts-help" title="About Accounts" label="About Accounts"><p>Manage sign-in accounts, contact details, access and server profiles.</p><p>Invite an adult using their email address. Invitation links work only for that address and expire after {invitationValidityDays} days. Parents can manage children through their own account.</p></InfoPopover></div><CreateParishAccount profiles={profiles} /><CreateInvitationDialog profiles={profiles.map((profile) => ({ id: profile.id, name: `${profile.firstName} ${profile.lastName}` }))} today={parishDateKey(new Date())} needsName={Boolean(needsName)} completionKey={createdToken} /></header>
     {createdToken && <section className="card">
       <h2 id="created-invitation-title" tabIndex={-1}>Invitation link created</h2>
       <p>Copy this link and send it to the invited person.</p>

@@ -1,3 +1,4 @@
+import { recordPublicationNotice } from "./schedule-notices";
 import type { Prisma } from "@prisma/client";
 import { loadMasses, massSummary, slotSummary } from "./mcp/schedule";
 import { canPublishRota } from "./rota-state";
@@ -24,6 +25,7 @@ export async function publishRotaRecord(tx: Prisma.TransactionClient, actorId: s
   if (!canPublishRota(rota.state)) throw new Error("This rota is closed and cannot be published.");
   const publishedAt = new Date();
   await tx.rota.update({ where: { id: rotaId }, data: { state: "PUBLISHED", publishedById: actorId, publishedAt } });
+  await recordPublicationNotice(tx, rotaId);
   await tx.rotaPublication.create({ data: { rotaId, publishedAt, snapshot: await publicationSnapshot(tx, rotaId) } });
   await tx.auditEvent.create({ data: { actorId, entityType: "Rota", entityId: rotaId, action: "publish", summary: "Published rota for the parish" } });
   return true;

@@ -1,3 +1,5 @@
+import { queueReviewedTexts } from "./urgent-texts";
+import { recordMassNotice } from "./schedule-notices";
 import { utcDateKey } from "@/lib/calendar-date";
 import { assertTorchbearerCount } from "../../prisma/staffing-rules";
 import type { Prisma } from "@prisma/client";
@@ -37,7 +39,7 @@ export async function createPositionSlots(tx: Prisma.TransactionClient, serviceI
   }
 }
 
-export async function createServiceWithSlots(tx: Prisma.TransactionClient, input: { rotaId: string; name: string; startsAt: Date; templateId: string; sourceId?: string; sourceMetadata?: Prisma.InputJsonValue } & MassAppearance) {
+export async function createServiceWithSlots(tx: Prisma.TransactionClient, input: { rotaId: string; name: string; location?: string; startsAt: Date; templateId: string; sourceId?: string; sourceMetadata?: Prisma.InputJsonValue } & MassAppearance) {
   const appearance = massAppearanceSchema.parse(input);
   const rota = await lockRota(tx, input.rotaId);
   const date = parishDateKey(input.startsAt);
@@ -50,7 +52,7 @@ export async function createServiceWithSlots(tx: Prisma.TransactionClient, input
   return service;
 }
 
-export async function updateServiceDetails(tx: Prisma.TransactionClient, input: { id: string; name: string; startsAt: Date; templateId: string } & MassAppearance, actorId: string) {
+export async function updateServiceDetails(tx: Prisma.TransactionClient, input: { id: string; name: string; location?: string; startsAt: Date; templateId: string } & MassAppearance, actorId: string, smsRevision?: string) {
   const appearance = massAppearanceSchema.parse(input);
   await lockMass(tx, input.id);
   const existing = await tx.service.findUniqueOrThrow({ where: { id: input.id }, include: { rota: true, slots: { select: { assignment: { select: { id: true } } } } } });
@@ -71,7 +73,13 @@ export async function updateServiceDetails(tx: Prisma.TransactionClient, input: 
   }
   const duplicate = await tx.service.findFirst({ where: { rotaId: existing.rotaId, id: { not: existing.id }, cancelledAt: null, startsAt: input.startsAt, name: input.name, templateId: input.templateId } });
   if (duplicate) throw new Error("Another Mass already has that name, date, time and Mass form.");
-  const saved = await tx.service.update({ where: { id: existing.id }, data: { name: input.name, startsAt: input.startsAt, templateId: input.templateId, ...appearance } });
+  const saved = await tx.service.update({ where: { id: existing.id }, data: { name: input.name, ...(input.location !== undefined ? { location: input.location || null } : {}), startsAt: input.startsAt, templateId: input.templateId, ...appearance } });
+  const kind = +existing.startsAt !== +saved.startsAt ? "rescheduled" : existing.location !== saved.location ? "relocated" : null;
+  const notice = kind && await recordMassNotice(tx, saved.id, kind, { previousStart: existing.startsAt, previousLocation: existing.location });
+  if (smsRevision) {
+    if (!notice) throw new Error("The Mass has changed. Review the urgent text again.");
+    await queueReviewedTexts(tx, notice.id, smsRevision);
+  }
   await tx.auditEvent.create({ data: { actorId, entityType: "Service", entityId: saved.id, action: "update", summary: `Updated ${saved.name}`, metadata: { previousStartsAt: existing.startsAt.toISOString(), startsAt: saved.startsAt.toISOString(), previousTemplateId: existing.templateId, templateId: saved.templateId, previousLiturgicalColor: existing.liturgicalColor, liturgicalColor: saved.liturgicalColor, previousCottaStyle: existing.cottaStyle, cottaStyle: saved.cottaStyle } } });
   return saved;
 }

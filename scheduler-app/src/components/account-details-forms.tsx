@@ -27,6 +27,7 @@ export function AccountDetailsForm({ account }: { account: { id: string; name: s
       <TextField label="Full Name" fieldClassName="account-field-wide" name="displayName" placeholder={inputPlaceholders.fullName} autoComplete="name" maxLength={inputLimits.accountName} value={fields.name} onChange={(event) => update("name", event.target.value)} required />
       <PhoneField label="Primary Phone" name="phonePrimary" autoComplete="tel" value={fields.phonePrimary} onValueChange={(value) => update("phonePrimary", value)} maxLength={inputLimits.phone} />
       <PhoneField label="Secondary Phone" name="phoneSecondary" value={fields.phoneSecondary} onValueChange={(value) => update("phoneSecondary", value)} maxLength={inputLimits.phone} />
+      {fields.isAdministrator !== account.isAdministrator && <TextField label="Your administrator password" type="password" name="password" autoComplete="current-password" required />}
       <TextField select label={"Account Access"} fieldClassName="account-field-wide" details={<><span id="account-access-help" className="field-help">Administrators can manage parish accounts, servers and rotas.</span></>} name="administratorValue" value={fields.isAdministrator ? "true" : "false"} onChange={(event) => setFields((current) => ({ ...current, isAdministrator: event.target.value === "true" }))} aria-describedby="account-access-help"><option value="false">Parish User</option><option value="true">Administrator</option></TextField>
     </fieldset>
     <FormFeedback result={state} />

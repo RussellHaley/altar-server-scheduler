@@ -1,3 +1,5 @@
+import { AdminAccessControls } from "@/components/admin-access-controls";
+import { IssueAccess } from "@/components/device-access-forms";
 import { invitationStatus } from "@/lib/enrollment-policy";
 import { AccordionSummary } from "@/components/accordion-summary";
 import { accountName, accountNameMissing } from "@/lib/account-name";
@@ -41,6 +43,7 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
     <header className="account-detail-heading"><h1>{name}</h1>{name !== user.email && <p>{user.email}</p>}<span className="account-access-label">{user.isAdministrator ? "Administrator" : "Parish User"}</span></header>
     <div className="account-detail-layout">
       <section className="card" aria-labelledby="contact-access-title"><h2 id="contact-access-title">Contact &amp; Access</h2>
+        <IssueAccess intent="invite-qr" accountId={user.id} privileged={user.isAdministrator} label="Issue Sign-In QR" /><IssueAccess intent="invite-email" accountId={user.id} privileged={user.isAdministrator} label="Email Sign-In Invitation" />
         <AccountDetailsForm account={{ id: user.id, name: accountNameMissing(name, user.email) ? "" : name, phonePrimary: user.phonePrimary ?? "", phoneSecondary: user.phoneSecondary ?? "", isAdministrator: user.isAdministrator }} />
       </section>
       <div className="account-detail-related">
@@ -54,6 +57,7 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
         <section className="card" aria-labelledby="managed-children-title"><h2 id="managed-children-title">Children Managed</h2>{user.managedMinors.length === 0 ? <p className="field-help">No children linked.</p> : <ul className="plain-list">{user.managedMinors.map((profile) => <li key={profile.id}><a href={`/admin/servers/${profile.id}`}>{profile.firstName} {profile.lastName} →</a><span>{profile.status.toLowerCase()}</span></li>)}</ul>}</section>
       </div>
     </div>
+    <AdminAccessControls id={user.id} self={user.id === session.user.id} admin={user.isAdministrator} disabled={Boolean(user.disabledAt)} />
     <details className="card account-history"><AccordionSummary>Account History{relevantInvitations.length > 0 ? ` · ${relevantInvitations.length} invitations` : ""}</AccordionSummary>
       <dl className="details"><dt>Created</dt><dd>{availabilityDate(user.createdAt)}</dd><dt>Updated</dt><dd>{availabilityDate(user.updatedAt)}</dd></dl>
       <h2>Invitations</h2>{relevantInvitations.length === 0 ? <p className="field-help">No invitations recorded.</p> : <ul className="plain-list">{relevantInvitations.map((invitation) => <li key={invitation.id}><span>{invitation.email}<small>{invitationStatus(invitation)} · expires {availabilityDate(invitation.expiresAt)}</small></span></li>)}</ul>}

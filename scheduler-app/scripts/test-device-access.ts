@@ -1,0 +1,47 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { approvePairing, claimPairing, issueGrant, redeemGrant, revokeDevices, sessionLifetime } from "../src/lib/device-access";
+import { prisma } from "../src/lib/prisma";
+
+async function main() {
+  assert.ok(new URL(process.env.DATABASE_URL ?? "").pathname.endsWith("_test"));
+  const owner = await prisma.userAccount.create({ data: { displayName: "Test guardian", email: randomUUID() + "@example.test" } });
+  const invite = await issueGrant(owner.id, "invite");
+  assert.ok(invite);
+  const results = await Promise.all([redeemGrant(invite.secret, ""), redeemGrant(invite.secret, "")]);
+  const device = results.find(Boolean)?.device;
+  assert.ok(device);
+  assert.equal(results.filter(Boolean).length, 1);
+  assert.equal(await issueGrant(owner.id, "email"), undefined);
+  const verify = await issueGrant(owner.id, "verify", device.id);
+  assert.ok(verify);
+  assert.ok(await redeemGrant(verify.secret, ""));
+  assert.ok(await issueGrant(owner.id, "email"));
+  const child = await prisma.serverProfile.create({ data: { firstName: "Test", lastName: "Child", kind: "MINOR", managerId: owner.id, dateOfBirth: new Date("2015-01-01") } });
+  const grant = await issueGrant(owner.id, "child", device.id, child.id);
+  assert.ok(grant);
+  const claim = await claimPairing(grant.secret);
+  assert.ok(claim);
+  assert.equal(await claimPairing(grant.secret), null);
+  assert.equal(await redeemGrant(grant.secret, claim.secret), null);
+  assert.equal(await approvePairing(randomUUID(), grant.id, claim.code), false);
+  assert.ok(await approvePairing(device.id, grant.id, claim.code));
+  assert.equal(await redeemGrant(grant.secret, "different device"), null);
+  const childLogin = await redeemGrant(grant.secret, claim.secret);
+  assert.equal(childLogin?.device.childProfileId, child.id);
+  await prisma.serverProfile.update({ where: { id: child.id }, data: { managerId: null } });
+  assert.equal(await prisma.deviceSession.count({ where: { childProfileId: child.id } }), 0);
+  const pending = await issueGrant(owner.id, "pair", device.id);
+  assert.ok(pending);
+  await prisma.$transaction(tx => revokeDevices(tx, owner.id, device.id));
+  assert.equal(await claimPairing(pending.secret), null);
+  const expired = await issueGrant(owner.id, "invite");
+  assert.ok(expired);
+  await prisma.signInGrant.update({ where: { id: expired.id }, data: { expiresAt: new Date(Date.now() - sessionLifetime) } });
+  assert.equal(await redeemGrant(expired.secret, ""), null);
+  await prisma.$transaction(tx => revokeDevices(tx, owner.id));
+  assert.equal(await prisma.signInGrant.count({ where: { accountId: owner.id } }), 0);
+  assert.equal(await prisma.deviceSession.count({ where: { accountId: owner.id } }), 0);
+  console.log("Device access and guardian isolation checks passed.");
+}
+main().finally(() => prisma.$disconnect());

@@ -1,5 +1,9 @@
 "use server";
 
+import { queueReviewedTexts } from "@/lib/urgent-texts";
+import { recordPublicationNotice } from "@/lib/schedule-notices";
+import { emailEnabled, sendParishEmail } from "@/lib/parish-email";
+import { checkAdminPassword } from "@/lib/admin-password";
 import { createHash } from "node:crypto";
 import { importCalendar } from "@/lib/calendar-import";
 import { calendarUploadLimits } from "@/lib/calendar-upload-limits";
@@ -223,11 +227,14 @@ export async function updateUserAccountContact(formData: FormData) {
     phonePrimary: z.string().trim().max(inputLimits.phone).optional(),
     phoneSecondary: z.string().trim().max(inputLimits.phone).optional(),
   }).parse(Object.fromEntries(formData));
+  const before = await prisma.userAccount.findUniqueOrThrow({ where: { id: data.accountId } });
+  const changeRole = data.administratorValue !== undefined && before.isAdministrator !== (data.administratorValue === "true");
+  if (changeRole && !await checkAdminPassword(actorId, formData.get("password"))) throw new Error("Confirm your administrator password to change access.");
   const account = await prisma.userAccount.update({
     where: { id: data.accountId },
     data: {
       ...(data.displayName ? { displayName: data.displayName } : {}),
-      ...(data.administratorValue ? { isAdministrator: data.administratorValue === "true" } : {}),
+      ...(changeRole ? { isAdministrator: data.administratorValue === "true" } : {}),
       phonePrimary: optionalText(formData.get("phonePrimary")),
       phoneSecondary: optionalText(formData.get("phoneSecondary")),
     },
@@ -290,7 +297,7 @@ export async function createEnrollmentInvitation(_: { success: boolean; message:
     const email = z.string().trim().email().transform((value) => value.toLowerCase()).parse(formData.get("email"));
     const mode = z.enum(["account-only", "existing", "new"]).parse(formData.get("profileMode"));
     token = createEnrollmentToken();
-    await prisma.$transaction(async (tx) => {
+    const invitationId = await prisma.$transaction(async (tx) => {
       let targetProfileId: string | undefined;
       if (mode !== "account-only") {
         const account = await tx.userAccount.findUnique({ where: { email }, include: { adultProfile: true } });
@@ -309,7 +316,17 @@ export async function createEnrollmentInvitation(_: { success: boolean; message:
       }
       const invitation = await tx.enrollmentInvitation.create({ data: { email, tokenHash: hashEnrollmentToken(token), createdById: actorId, expiresAt: addDays(new Date(), invitationValidityDays), targetProfileId } });
       await tx.auditEvent.create({ data: { actorId, entityType: "EnrollmentInvitation", entityId: invitation.id, action: "create", summary: `Created enrollment invitation for ${email}` } });
+      return invitation.id;
     });
+    if (emailEnabled() && process.env.AUTH_URL) {
+      const url = new URL("/enroll/" + token, process.env.AUTH_URL);
+      try {
+        const sent = await sendParishEmail(email, "SJHN Scheduler enrollment", "The parish has invited you to enroll in Scheduler. Open " + url.href, invitationId);
+        if (!sent.ok) throw new Error();
+      } catch {
+        await audit(actorId, "EnrollmentInvitation", invitationId, "email-unconfirmed", "Enrollment email could not be confirmed. Share the invitation directly.");
+      }
+    }
   } catch (error) { return { success: false, message: scheduleError(error) }; }
   revalidatePath("/admin/accounts");
   revalidatePath("/admin/servers");
@@ -373,6 +390,10 @@ export async function acceptEnrollmentInvitation(_: { success: boolean; message:
           phoneSecondary: optionalText(formData.get("phoneSecondary")),
         },
       });
+      if (userAccount.disabledAt) throw new Error("Account unavailable");
+      if (!session.user.id && session.user.deviceSessionId) await tx.deviceSession.create({ data: {
+        id: session.user.deviceSessionId, accountId: userAccount.id, expiresAt: new Date(Date.now() + 30 * 86400_000),
+      } });
       await completeEnrollment(tx, invitation.id, userAccount.id);
     });
     revalidatePath("/");
@@ -475,13 +496,13 @@ function refreshSchedule(rotaId: string, serviceId?: string) {
   }
 }
 
-const serviceInputSchema = z.object({ ...massAppearanceSchema.shape, name: z.string().trim().min(1).max(inputLimits.massName), date: dateSchema, time: timeSchema, templateId: z.string().min(1) });
+const serviceInputSchema = z.object({ ...massAppearanceSchema.shape, location: z.string().trim().max(120).optional(), name: z.string().trim().min(1).max(inputLimits.massName), date: dateSchema, time: timeSchema, templateId: z.string().min(1) });
 
 export async function createServiceFromTemplate(_previous: { success: boolean; message: string }, formData: FormData) {
   try {
     const actorId = await requireAdmin();
     const data = serviceInputSchema.extend({ rotaId: z.string().min(1) }).parse(Object.fromEntries(formData));
-    const service = await prisma.$transaction((tx) => createServiceWithSlots(tx, { rotaId: data.rotaId, name: data.name, templateId: data.templateId, liturgicalColor: data.liturgicalColor, cottaStyle: data.cottaStyle, startsAt: serviceInstant(data.date, data.time) }));
+    const service = await prisma.$transaction((tx) => createServiceWithSlots(tx, { rotaId: data.rotaId, name: data.name, location: data.location, templateId: data.templateId, liturgicalColor: data.liturgicalColor, cottaStyle: data.cottaStyle, startsAt: serviceInstant(data.date, data.time) }));
     await audit(actorId, "Service", service.id, "create", `Created service ${service.name}`);
     refreshSchedule(service.rotaId, service.id);
     return { success: true, message: "Mass added.", serviceId: service.id };
@@ -492,7 +513,7 @@ export async function editService(_previous: { success: boolean; message: string
   try {
     const actorId = await requireAdmin();
     const data = serviceInputSchema.extend({ serviceId: z.string().min(1) }).parse(Object.fromEntries(formData));
-    const saved = await prisma.$transaction((tx) => updateServiceDetails(tx, { id: data.serviceId, name: data.name, templateId: data.templateId, liturgicalColor: data.liturgicalColor, cottaStyle: data.cottaStyle, startsAt: serviceInstant(data.date, data.time) }, actorId));
+    const saved = await prisma.$transaction((tx) => updateServiceDetails(tx, { id: data.serviceId, name: data.name, location: data.location, templateId: data.templateId, liturgicalColor: data.liturgicalColor, cottaStyle: data.cottaStyle, startsAt: serviceInstant(data.date, data.time) }, actorId));
     refreshSchedule(saved.rotaId, saved.id);
     return { success: true, message: "Changes saved. Existing assignments have been kept.", serviceId: saved.id };
   } catch (error) { return { success: false, message: scheduleError(error) }; }
@@ -577,6 +598,7 @@ export async function publishRota(_: { success: boolean; message: string }, form
     await prisma.$transaction(async (tx) => {
       const changed = await tx.rota.updateMany({ where: { id: rotaId, state: { in: [...publishableRotaStates] } }, data: { state: "PUBLISHED", publishedById: actorId, publishedAt: new Date() } });
       if (changed.count) {
+        await recordPublicationNotice(tx, rotaId);
         await tx.auditEvent.create({ data: { actorId, entityType: "Rota", entityId: rotaId, action: "publish", summary: "Published rota for the parish" } });
       } else {
         const rota = await tx.rota.findUnique({ where: { id: rotaId } });
@@ -589,11 +611,18 @@ export async function publishRota(_: { success: boolean; message: string }, form
   } catch (error) { return { success: false, message: scheduleError(error) }; }
 }
 
-export async function cancelMass(input: { id: string; revision: string; confirmation: "cancel" }) {
+export async function cancelMass(input: { id: string; revision: string; smsRevision?: string; confirmation: "cancel" }) {
   try {
     const actorId = await requireAdmin();
-    const data = z.object({ id: z.string().min(1), revision: z.string().length(64), confirmation: z.literal("cancel") }).parse(input);
-    const rotaId = await prisma.$transaction((tx) => cancelReviewedMass(tx, actorId, data.id, data.revision));
+    const data = z.object({ id: z.string().min(1), revision: z.string().length(64), smsRevision: z.string().length(64).optional(), confirmation: z.literal("cancel") }).parse(input);
+    const rotaId = await prisma.$transaction(async tx => {
+      const rota = await cancelReviewedMass(tx, actorId, data.id, data.revision);
+      if (data.smsRevision) {
+        const event = await tx.scheduleNotice.findUniqueOrThrow({ where: { eventKey: "cancel/" + data.id } });
+        await queueReviewedTexts(tx, event.id, data.smsRevision);
+      }
+      return rota;
+    });
     refreshSchedule(rotaId, data.id);
     revalidatePath("/admin/servers/[id]", "page");
     return { success: true, message: "Mass cancelled." };
@@ -738,6 +767,7 @@ export async function undoMassWithdrawal(_previous: { success: boolean; message:
 const torchbearerCountSchema = z.enum([String(standardTorchbearerCount), String(extendedTorchbearerCount)]);
 
 const massPageChangesSchema = z.object({
+  smsRevision: z.string().length(64).optional(),
   serviceId: z.string().min(1),
   appearance: massAppearanceSchema.required().optional(),
   details: serviceInputSchema.omit({ liturgicalColor: true, cottaStyle: true }).optional(),
@@ -799,7 +829,7 @@ export async function saveMassPage(_: AssignmentActionState, formData: FormData)
         if (details.templateId !== service.templateId && changes.some(({ profileId }) => profileId)) {
           throw new Error("Save the new Mass form before assigning its positions.");
         }
-        await updateServiceDetails(tx, { ...details, ...appearance, id: serviceId, startsAt: serviceInstant(details.date, details.time) }, actorId);
+        await updateServiceDetails(tx, { ...details, ...appearance, id: serviceId, startsAt: serviceInstant(details.date, details.time) }, actorId, data.smsRevision);
       } else if (appearance) {
         await updateServiceAppearance(tx, { ...appearance, id: serviceId }, actorId);
       }

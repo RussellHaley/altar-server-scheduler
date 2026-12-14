@@ -22,6 +22,14 @@ export default function HelpPage() {
         </ExternalResourceLink>
       </li>)}</ul>
     </section>
+    <section className="card" id="device-access"><h2>Sign in on another device</h2>
+      <p>Open the parish invitation and confirm the account name. In Household &amp; Settings, choose Add a Device and scan its QR on the new device. Enter the number shown there on the approving device. If you are signed out everywhere, request a code at your verified email or contact the parish.</p>
+      <p>Guardians can give a child access to their own serving schedule and remove that access. Sign out a lost device in Household &amp; Settings. If it can still read your email, contact the parish for account recovery.</p>
+    </section>
+    <section className="card"><h2>Schedule changes and urgent texts</h2>
+      <p>Open My Schedule to read household notices. Household &amp; Settings lets you choose email, serving reminders, cover requests and device notifications. A guardian receives notices for children they manage.</p>
+      <p>When the parish enables urgent texts, verify your mobile number and confirm consent. Turn texts off in Settings or reply STOP. Contact the parish directly for urgent help.</p>
+    </section>
     <section className="card help-version" aria-labelledby="help-about-heading">
       <h2 id="help-about-heading">About</h2>
       <p>Version <code>{appVersion}</code></p>

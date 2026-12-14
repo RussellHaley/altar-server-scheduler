@@ -1,0 +1,7 @@
+{
+  "name": "@sjhn/notification-queue",
+  "version": "0.1.0",
+  "private": true,
+  "exports": { ".": "./index.ts", "./web-push": "./web-push.ts" },
+  "peerDependencies": { "web-push": "^4.0.0" }
+}

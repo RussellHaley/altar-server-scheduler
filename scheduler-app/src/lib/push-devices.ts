@@ -1,3 +1,5 @@
+import { lockAccount } from "./device-access";
+import { approvedPushEndpoint } from "../../packages/notification-queue/web-push";
 import { createECDH, createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { sendNotification, WebPushError } from "web-push";
@@ -37,18 +39,6 @@ export function webPushConfig() {
   return { publicKey, privateKey, subject };
 }
 
-function approvedPushEndpoint(value: string) {
-  try {
-    const url = new URL(value);
-    if (url.href !== value || url.protocol !== "https:" || url.username || url.password || url.port || url.hash || url.pathname === "/") return false;
-    const host = url.hostname;
-    return host === "fcm.googleapis.com" || host.endsWith(".push.apple.com") ||
-      host.endsWith(".push.services.mozilla.com") || host.endsWith(".notify.windows.com");
-  } catch {
-    return false;
-  }
-}
-
 const subscriptionSchema = z.object({
   endpoint: z.string().max(2048).refine(approvedPushEndpoint),
   keys: z.object({
@@ -57,15 +47,23 @@ const subscriptionSchema = z.object({
   }),
 });
 
-export async function registerPushDevice(accountId: string, browserTokenHash: string, value: unknown, publicKey: string) {
+export async function registerPushDevice(accountId: string, browserTokenHash: string, value: unknown, publicKey: string, sessionId?: string) {
   const parsed = subscriptionSchema.safeParse(value);
   if (!parsed.success) return "invalid";
   const { endpoint, keys } = parsed.data;
   const device = { endpoint, p256dh: keys.p256dh, auth: keys.auth, publicKey };
   try {
-    const updated = await prisma.pushDevice.updateMany({ where: { browserTokenHash, accountId }, data: device });
-    if (!updated.count) await prisma.pushDevice.create({ data: { browserTokenHash, accountId, ...device } });
-    return "connected";
+    return await prisma.$transaction(async tx => {
+      await lockAccount(tx, accountId);
+      if (sessionId) {
+        const bound = await tx.deviceSession.updateMany({ where: { id: sessionId, accountId, childProfileId: null, expiresAt: { gt: new Date() }, account: { disabledAt: null } }, data: { browserHash: browserTokenHash } });
+        if (!bound.count) return "unavailable" as const;
+        await tx.deviceSession.updateMany({ where: { id: { not: sessionId }, accountId, browserHash: browserTokenHash }, data: { browserHash: null } });
+      }
+      const updated = await tx.pushDevice.updateMany({ where: { browserTokenHash, accountId }, data: device });
+      if (!updated.count) await tx.pushDevice.create({ data: { browserTokenHash, accountId, ...device } });
+      return "connected" as const;
+    });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       const duplicate = await prisma.pushDevice.findFirst({ where: { browserTokenHash, accountId, ...device }, select: { id: true } });

@@ -1,3 +1,4 @@
+import { recordCancellationNotice } from "./schedule-notices";
 import { createHash } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { massDate, massTime } from "./parish-time";
@@ -50,6 +51,7 @@ export async function recordMassCancellation(tx: Prisma.TransactionClient, actor
   const now = new Date();
   const changed = await tx.service.updateMany({ where: { id: mass.id, cancelledAt: null, startsAt: { gt: now } }, data: { cancelledAt: now } });
   if (!changed.count) throw new Error("This Mass can no longer be cancelled.");
+  await recordCancellationNotice(tx, mass);
   await tx.assignmentWithdrawal.updateMany({ where: { slot: { serviceId: mass.id }, closedAt: null }, data: { closedAt: now } });
   await tx.auditEvent.create({ data: {
     actorId, entityType: "Service", entityId: mass.id, action: "cancel",

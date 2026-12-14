@@ -42,7 +42,7 @@ async function authenticateTrial(request: Request, config: Extract<Configuration
   if (separator < 1) return null;
   const email = decoded.slice(0, separator).trim().toLowerCase();
   if (!await validTrialCredentials(email, decoded.slice(separator + 1))) return null;
-  const account = await prisma.userAccount.findUnique({ where: { email }, select: { id: true, isAdministrator: true } });
+  const account = await prisma.userAccount.findUnique({ where: { email, disabledAt: null }, select: { id: true, isAdministrator: true } });
   if (!account?.isAdministrator) return null;
   return { actorId: account.id, environment: config.environment, canWrite: true };
 }
@@ -66,7 +66,7 @@ export async function authenticateMcp(request: Request, config: Configuration) {
     if (!payload.sub || !allowlist || typeof allowlist !== "object" || !Object.hasOwn(allowlist, payload.sub)) return null;
     const actorId = (allowlist as Record<string, unknown>)[payload.sub];
     if (typeof actorId !== "string") return null;
-    const account = await prisma.userAccount.findUnique({ where: { id: actorId }, select: { id: true, isAdministrator: true } });
+    const account = await prisma.userAccount.findUnique({ where: { id: actorId, disabledAt: null }, select: { id: true, isAdministrator: true } });
     const granted = typeof payload.scope === "string" ? payload.scope.split(/\s+/) : [];
     if (!account?.isAdministrator || !granted.includes(scopes[0])) return null;
     return { actorId: account.id, environment: config.environment, canWrite: granted.includes(scopes[1]) };

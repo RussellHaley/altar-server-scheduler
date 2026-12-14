@@ -1,3 +1,4 @@
+import { HouseholdNotices } from "@/components/household-notices";
 import { utcDateKey } from "@/lib/calendar-date";
 import { TrashButton } from "@/components/trash-button";
 import { AccordionSummary } from "@/components/accordion-summary";
@@ -9,19 +10,25 @@ import { deleteAvailabilityOverride } from "@/app/actions";
 import { MarkUnavailable } from "@/components/mark-unavailable";
 import { ServingMass } from "@/components/serving-mass";
 import { getHouseholdAccount, getUpcomingAssignments, profileDisplayName } from "@/lib/household";
-import { availabilityDate, parishDateKey } from "@/lib/parish-time";
+import { massDate, massTime, availabilityDate, parishDateKey } from "@/lib/parish-time";
 import { splitServingSchedule } from "@/lib/serving-schedule";
 
 export const metadata: Metadata = { title: "My serving schedule · Guild of Saint Stephen" };
 
 export default async function AccountPage() {
   const session = await auth();
+  if (session?.user?.childProfileId) {
+    const assignments = await getUpcomingAssignments([session.user.childProfileId]);
+    return <main className="shell"><h1>My serving schedule</h1>
+      {assignments.length ? <ul className="plain-list">{assignments.map(a => <li key={a.id}>{massDate(a.slot.service.startsAt)} at {massTime(a.slot.service.startsAt)} · {a.slot.service.name} · {a.slot.requirement.role.name}</li>)}</ul> : <p>No upcoming assignments.</p>}
+      <form action={logout}><button>Sign Out</button></form></main>;
+  }
   if (!session?.user?.id) return <main className="shell"><h1>Sign in to see your serving schedule</h1><p><a href="/">Go to sign-in</a></p></main>;
   const account = await getHouseholdAccount(session.user.id);
   if (!account) return <main className="shell"><h1>Enrollment required</h1><p>Your sign-in is not linked to a parish account.</p><form action={logout}><button type="submit">Sign out</button></form></main>;
 
   const profiles = [account.adultProfile, ...account.managedMinors].filter((profile) => profile !== null);
-  if (profiles.length === 0) return <main className="shell serving-home"><header className="dashboard-heading"><h1>My serving schedule</h1></header><UnlinkedServerProfile accountId={account.id} email={account.email} administrator={session.user.isAdministrator} /></main>;
+  if (profiles.length === 0) return <main className="shell serving-home"><header className="dashboard-heading"><h1>My serving schedule</h1></header><HouseholdNotices accountId={account.id} /><UnlinkedServerProfile accountId={account.id} email={account.email} administrator={session.user.isAdministrator} /></main>;
   const assignments = profiles.length ? await getUpcomingAssignments(profiles.map((profile) => profile.id)) : [];
   const now = new Date();
   const today = parishDateKey(now);
@@ -45,6 +52,7 @@ export default async function AccountPage() {
 
   return <main className="shell serving-home">
     <header className="dashboard-heading" id="availability"><h1>My serving schedule</h1><MarkUnavailable profiles={choices} initialDate={today} /></header>
+    <HouseholdNotices accountId={account.id} />
     <div className={`serving-layout${overrides.length ? "" : " serving-layout-no-availability"}`}>
       <div className="serving-schedule">{groups.map((group) => <details key={group.id} open={group.open} className="schedule-group" aria-labelledby={`${group.id}-heading`}>
         <AccordionSummary className="schedule-section-heading" detail={group.detail}><h2 id={`${group.id}-heading`}>{group.title}</h2></AccordionSummary>
