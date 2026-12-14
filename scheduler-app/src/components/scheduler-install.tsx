@@ -15,10 +15,18 @@ interface InstallState {
 
 const InstallContext = createContext<InstallState>({ platform: null, installed: false, prompt: null, install: async () => {} });
 
-export function SchedulerInstallProvider({ children }: { children: ReactNode }) {
+export function SchedulerInstallProvider({ children, signedIn }: { children: ReactNode; signedIn: boolean }) {
   const [platform, setPlatform] = useState<InstallState["platform"]>(null);
   const [installed, setInstalled] = useState(false);
   const [prompt, setPrompt] = useState<InstallPrompt | null>(null);
+
+  useEffect(() => {
+    if (signedIn || !("serviceWorker" in navigator)) return;
+    void navigator.serviceWorker.getRegistration("/").then((registration) => {
+      registration?.active?.postMessage({ type: "clear-scheduler-notifications" });
+      return navigator.clearAppBadge?.();
+    }).catch(() => {});
+  }, [signedIn]);
 
   useEffect(() => {
     const device = navigator as Navigator & { standalone?: boolean };

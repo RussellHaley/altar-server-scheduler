@@ -1,7 +1,9 @@
 export const maxChatQuestionLength = 600;
+export const maxSavedChatTurns = 50;
 export const maxChatFeedbackLength = 1000;
 export const chatFeedbackRatings = ["UP", "DOWN"] as const;
 export type ChatFeedbackRating = (typeof chatFeedbackRatings)[number];
+export type SavedChatFeedback = { rating: ChatFeedbackRating; comment: string | null };
 export type ChatFeedbackReference = { requestId: string; proof: string };
 
 export type MassSearchAnswer = {

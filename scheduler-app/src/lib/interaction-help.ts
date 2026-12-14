@@ -8,6 +8,7 @@ function labelOf(element: HTMLElement) {
 
 // Explicit descriptions take priority; shared patterns cover controls added on other pages.
 export function interactionHelp(element: HTMLElement): string {
+  if (element.closest(".account-sidebar")) return "";
   const explicit = element.dataset.tooltip || element.getAttribute("title");
   if (explicit) return explicit;
   const label = labelOf(element), lower = label.toLowerCase();

@@ -8,6 +8,7 @@ export const metadata: Metadata = { title: "Help · Guild of Saint Stephen" };
 
 export default function HelpPage() {
   const appVersion = process.env.APP_VERSION || "Development";
+  const revision = process.env.APP_REVISION;
   return <main className="shell help-page">
     <header className="topbar"><h1>Help</h1></header>
     <SchedulerInstallHelp />
@@ -21,6 +22,10 @@ export default function HelpPage() {
         </ExternalResourceLink>
       </li>)}</ul>
     </section>
-    <p className="help-version">Version {appVersion}</p>
+    <section className="card help-version" aria-labelledby="help-about-heading">
+      <h2 id="help-about-heading">About</h2>
+      <p>Version <code>{appVersion}</code></p>
+      {revision && <p>Commit <code>{revision}</code></p>}
+    </section>
   </main>;
 }

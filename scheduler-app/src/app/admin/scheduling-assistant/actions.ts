@@ -5,6 +5,7 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { chatFeedbackRatings, maxChatFeedbackLength } from "@/lib/scheduler-chat";
 import { validChatFeedbackProof } from "@/lib/scheduler-chat/feedback-proof";
+import { clearSavedChat, saveChatScope } from "@/lib/scheduler-chat/history";
 import { schedulerChatEnabled } from "@/lib/scheduler-chat/inference";
 
 const feedbackInput = z.object({
@@ -15,6 +16,24 @@ const feedbackInput = z.object({
 });
 
 type FeedbackResult = { message: string; success?: boolean };
+
+async function chatAdminId() {
+  const session = await auth();
+  return schedulerChatEnabled() && session?.user?.isAdministrator ? session.user.id : null;
+}
+
+export async function clearSchedulerChat(version: number) {
+  const accountId = await chatAdminId();
+  if (!accountId || !Number.isSafeInteger(version) || version < 0) return false;
+  return clearSavedChat(accountId, version);
+}
+
+export async function setSchedulerChatScope(includeUnpublished: boolean) {
+  const accountId = await chatAdminId();
+  if (!accountId || typeof includeUnpublished !== "boolean") return false;
+  await saveChatScope(accountId, includeUnpublished);
+  return true;
+}
 
 export async function saveSchedulerChatFeedback(_previous: FeedbackResult, form: FormData): Promise<FeedbackResult> {
   const session = await auth();

@@ -7,20 +7,20 @@ import { FormFeedback } from "@/components/form-feedback";
 import { NavigationIcon } from "@/components/navigation-icon";
 import { PendingButtonContent } from "@/components/pending-button-content";
 import { TextField } from "@/components/text-field";
-import { chatFeedbackRatings, maxChatFeedbackLength, type ChatFeedbackRating, type ChatFeedbackReference } from "@/lib/scheduler-chat";
+import { chatFeedbackRatings, maxChatFeedbackLength, type ChatFeedbackRating, type ChatFeedbackReference, type SavedChatFeedback } from "@/lib/scheduler-chat";
 import { saveSchedulerChatFeedback } from "./actions";
 import styles from "./scheduling-assistant.module.css";
 
 const emptyResult: Awaited<ReturnType<typeof saveSchedulerChatFeedback>> = { message: "" };
 const ratingLabels = { UP: "Thumbs up", DOWN: "Thumbs down" };
 
-export function ReplyFeedback({ reference }: { reference: ChatFeedbackReference }) {
+export function ReplyFeedback({ reference, initial }: { reference: ChatFeedbackReference; initial?: SavedChatFeedback }) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const commentField = useRef<HTMLTextAreaElement>(null);
   const saving = useRef(false);
   const [pending, startTransition] = useTransition();
-  const [saved, setSaved] = useState<{ rating: ChatFeedbackRating; comment: string } | null>(null);
+  const [saved, setSaved] = useState(initial ? { rating: initial.rating, comment: initial.comment ?? "" } : null);
   const [draftRating, setDraftRating] = useState<ChatFeedbackRating | "">("");
   const [chooseRating, setChooseRating] = useState(true);
   const [draftComment, setDraftComment] = useState("");

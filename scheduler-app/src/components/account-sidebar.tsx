@@ -28,7 +28,7 @@ function SidebarLink({ href, current, icon, label, notificationCount }: { href: 
   </Link>;
 }
 
-export function AccountSidebar({ isAdministrator, pendingApprovalCount = 0, schedulingAssistantEnabled = false, appVersion }: { isAdministrator: boolean; pendingApprovalCount?: number; schedulingAssistantEnabled?: boolean; appVersion: string }) {
+export function AccountSidebar({ isAdministrator, pendingApprovalCount = 0, schedulingAssistantEnabled = false }: { isAdministrator: boolean; pendingApprovalCount?: number; schedulingAssistantEnabled?: boolean }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -60,7 +60,6 @@ export function AccountSidebar({ isAdministrator, pendingApprovalCount = 0, sche
           <SidebarLink href="/admin/accounts" current={pathname.startsWith("/admin/accounts")} icon="user" label="Accounts" />
         </nav>}
         <div className="sidebar-footer"><form action={logout}><button type="submit" data-tooltip="Sign out" className="sidebar-item sidebar-action"><SidebarItemContent icon="signout" label="Sign out" /></button></form>
-          <p className="sidebar-version">Version {appVersion}</p>
         </div>
       </div>
     </div>

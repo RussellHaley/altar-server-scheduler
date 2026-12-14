@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { SchedulerChatError } from "./telemetry";
 
 type TokenUsage = { inputTokens: number | null; outputTokens: number | null };
 
@@ -44,17 +45,38 @@ export function schedulerInference(): SchedulerInference | null {
         parallel_tool_calls: false,
         max_tokens: 350,
       };
-      const completion = await client.chat.completions.create(body, { signal });
+      let completion;
+      try {
+        completion = await client.chat.completions.create(body, { signal });
+      } catch (error) {
+        signal.throwIfAborted();
+        if (error instanceof OpenAI.APIConnectionTimeoutError) throw new SchedulerChatError("provider_connection_timeout");
+        if (error instanceof OpenAI.APIConnectionError) throw new SchedulerChatError("provider_connection_error");
+        if (error instanceof OpenAI.APIError && typeof error.status === "number") {
+          throw new SchedulerChatError("provider_http_error", error.status);
+        }
+        throw new SchedulerChatError("provider_request_failed");
+      }
+      if (!completion || !Array.isArray(completion.choices)) throw new SchedulerChatError("invalid_provider_response");
       onTokenUsage({
         inputTokens: tokenCount(completion.usage?.prompt_tokens),
         outputTokens: tokenCount(completion.usage?.completion_tokens),
       });
       const choice = completion.choices[0];
-      if (!choice || choice.finish_reason === "length") throw new Error("Incomplete inference response");
+      if (!choice?.message) throw new SchedulerChatError("invalid_provider_response");
+      if (choice.finish_reason === "length") throw new SchedulerChatError("model_output_truncated");
+      if (choice.finish_reason === "content_filter") throw new SchedulerChatError("model_output_filtered");
       const calls = choice.message.tool_calls;
-      if (!calls?.length) return null;
-      if (calls.length !== 1 || calls[0].type !== "function") throw new Error("Invalid inference tool call");
-      return calls[0].function;
+      if (calls == null || (Array.isArray(calls) && !calls.length)) {
+        if (choice.finish_reason === "tool_calls") throw new SchedulerChatError("invalid_tool_call");
+        return null;
+      }
+      if (!Array.isArray(calls) || calls.length !== 1) throw new SchedulerChatError("invalid_tool_call");
+      const [call] = calls;
+      if (call?.type !== "function" || typeof call.function?.name !== "string" || typeof call.function?.arguments !== "string") {
+        throw new SchedulerChatError("invalid_tool_call");
+      }
+      return call.function;
     },
   };
 }

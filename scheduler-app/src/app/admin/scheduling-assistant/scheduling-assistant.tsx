@@ -2,15 +2,15 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Checkbox } from "@/components/checkbox";
-import { LoadingLink } from "@/components/loading-link";
 import { PendingButtonContent } from "@/components/pending-button-content";
 import { TextField } from "@/components/text-field";
 import { inputPlaceholders } from "@/lib/input-placeholders";
-import { maxChatQuestionLength, type ChatFeedbackReference, type ChatReport, type MassSearchAnswer, type SchedulerChatReply } from "@/lib/scheduler-chat";
+import { maxChatQuestionLength, maxSavedChatTurns, type ChatFeedbackReference, type ChatReport, type MassSearchAnswer, type SavedChatFeedback, type SchedulerChatReply } from "@/lib/scheduler-chat";
 import { ReplyFeedback } from "./reply-feedback";
+import { clearSchedulerChat, setSchedulerChatScope } from "./actions";
 import styles from "./scheduling-assistant.module.css";
 
-type Turn = { question: string; reply?: SchedulerChatReply; error?: string; feedback?: ChatFeedbackReference };
+type Turn = { id: string; question: string; reply?: SchedulerChatReply; error?: string; feedback?: ChatFeedbackReference; savedFeedback?: SavedChatFeedback };
 
 function MassResults({ answer }: { answer: MassSearchAnswer }) {
   const scope = answer.includesUnpublished ? "Published and unpublished rotas" : "Published rotas";
@@ -20,7 +20,7 @@ function MassResults({ answer }: { answer: MassSearchAnswer }) {
     {answer.masses.length > 0 && <ul className="plain-list">
       {answer.masses.map((mass) => <li key={mass.href}>
         <div>
-          <LoadingLink href={mass.href} pendingLabel="Opening Mass…">{mass.name}</LoadingLink>
+          <a href={mass.href} target="_blank" rel="noopener noreferrer">{mass.name}<span className="visually-hidden"> (opens in a new tab)</span></a>
           <div>{mass.date} · {mass.time}</div>
           <small>{mass.details.join(" · ")}</small>
         </div>
@@ -36,8 +36,8 @@ function ReportResults({ answer }: { answer: ChatReport }) {
     {answer.rows.length > 0 && <ul className="plain-list">
       {answer.rows.map((row) => <li key={row.key}>
         <div>
-          {row.href ? <LoadingLink href={row.href} pendingLabel="Opening…">{row.label}</LoadingLink> : row.label}
-          {row.details?.map((detail) => <div key={detail}><small>{detail}</small></div>)}
+          {row.href ? <a href={row.href} target="_blank" rel="noopener noreferrer">{row.label}<span className="visually-hidden"> (opens in a new tab)</span></a> : row.label}
+          {row.details?.map((detail, index) => <div key={index}><small>{detail}</small></div>)}
         </div>
       </li>)}
     </ul>}
@@ -46,53 +46,95 @@ function ReportResults({ answer }: { answer: ChatReport }) {
   </>;
 }
 
-export function SchedulingAssistant() {
+export function SchedulingAssistant({ initialTurns, initialScope, initialVersion }: { initialTurns: Turn[]; initialScope: boolean; initialVersion: number }) {
   const [question, setQuestion] = useState("");
-  const [includeUnpublished, setIncludeUnpublished] = useState(false);
+  const [includeUnpublished, setIncludeUnpublished] = useState(initialScope);
   const [pending, setPending] = useState(false);
-  const [turns, setTurns] = useState<Turn[]>([]);
+  const [turns, setTurns] = useState(initialTurns);
+  const [version, setVersion] = useState(initialVersion);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [operationError, setOperationError] = useState("");
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => active.current?.abort(), []);
+
+  async function saveScope(checked: boolean) {
+    setSaving(true);
+    setOperationError("");
+    setIncludeUnpublished(checked);
+    try {
+      if (!await setSchedulerChatScope(checked)) throw new Error();
+    } catch {
+      setIncludeUnpublished(!checked);
+      setOperationError("Your rota preference could not be saved. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function clearChat() {
+    setSaving(true);
+    setOperationError("");
+    setNotice("");
+    try {
+      if (!await clearSchedulerChat(version)) {
+        setOperationError("The chat changed or is unavailable. Reopen the chat and try again.");
+        return;
+      }
+      setTurns([]);
+      setVersion(version + 1);
+      setQuestion("");
+      setNotice("Chat cleared.");
+    } catch {
+      setOperationError("The chat could not be cleared. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = question.trim();
-    if (active.current || !text) return;
+    if (active.current || saving || !text) return;
 
     const controller = new AbortController();
     active.current = controller;
     setPending(true);
+    setOperationError("");
+    setNotice("");
     setQuestion("");
-    setTurns((previous) => [...previous, { question: text }]);
+    const pendingId = crypto.randomUUID();
+    setTurns((previous) => [...previous.filter((item) => !item.error), { id: pendingId, question: text }]);
 
     let turn: Turn;
     try {
       const response = await fetch("/api/admin/scheduler-chat", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: text, includeUnpublished }), signal: controller.signal,
+        body: JSON.stringify({ question: text, includeUnpublished, version }), signal: controller.signal,
       });
       const result: SchedulerChatReply | { error: string } = await response.json();
-      if ("error" in result) turn = { question: text, error: result.error };
+      if ("error" in result) turn = { id: pendingId, question: text, error: result.error };
       else {
+        setVersion(version + 1);
         const requestId = response.headers.get("X-Request-ID");
         const proof = response.headers.get("X-Scheduler-Feedback-Proof");
-        turn = { question: text, reply: result, feedback: requestId && proof ? { requestId, proof } : undefined };
+        turn = { id: requestId ?? pendingId, question: text, reply: result, feedback: requestId && proof ? { requestId, proof } : undefined };
       }
     } catch {
-      turn = { question: text, error: controller.signal.aborted ? "Search cancelled." : "Scheduling Assistant is temporarily unavailable." };
+      turn = { id: pendingId, question: text, error: controller.signal.aborted ? "Search cancelled." : "Scheduling Assistant is temporarily unavailable." };
     } finally {
       active.current = null;
       setPending(false);
     }
     if (turn.error) setQuestion((current) => current || text);
-    setTurns((previous) => [...previous.slice(0, -1), turn]);
+    setTurns((previous) => [...previous.slice(0, -1), turn].slice(turn.reply ? -maxSavedChatTurns : -(maxSavedChatTurns + 1)));
   }
 
   return <section className="serving-panel" aria-label="Scheduling chat">
-    <p>Ask about Masses, staffing gaps, assignments, cover, serving coverage, rota status or roles. Keep personal details out of your question. Each question starts a new search.</p>
+    <p>Ask about Masses, staffing gaps, assignments, cover, serving coverage, rota status or roles. Your last chat is saved to your account. Keep personal details out of your question.</p>
     <p>Try “Which Masses need servers this weekend?” or “Who can cover Acolyte 1 at the 10 am Mass next Sunday?”</p>
     <div role="log" aria-label="Chat history">
-      {turns.map((turn, index) => <div key={index} className={styles.turn}>
+      {turns.map((turn) => <div key={turn.id} className={styles.turn}>
         <p><strong>You</strong></p>
         <p className={styles.question}>{turn.question}</p>
         {(turn.reply || turn.error) && <div className={styles.answer}>
@@ -102,19 +144,26 @@ export function SchedulingAssistant() {
           {turn.reply?.kind === "clarify" && <p>{turn.reply.message}</p>}
           {turn.reply?.kind === "masses" && <MassResults answer={turn.reply.answer} />}
           {turn.reply?.kind === "report" && <ReportResults answer={turn.reply.answer} />}
-          {turn.feedback && <ReplyFeedback reference={turn.feedback} />}
+          {turn.feedback && <ReplyFeedback reference={turn.feedback} initial={turn.savedFeedback} />}
         </div>}
       </div>)}
     </div>
-    <form className={`form ${styles.composer}`} onSubmit={submit}>
+    <form className={`form ${styles.composer}`} noValidate onSubmit={submit}>
       <TextField multiline label={turns.length ? "Ask another question" : "Ask a question"} rows={3} maxLength={maxChatQuestionLength} value={question}
-        placeholder={inputPlaceholders.scheduleQuestion} onChange={(event) => setQuestion(event.target.value)} required />
-      <label className={styles.scope}><Checkbox checked={includeUnpublished} disabled={pending} onChange={(event) => setIncludeUnpublished(event.target.checked)} /> Include Unpublished Rotas</label>
-      <p className="field-help" role="status">{pending ? "Checking the schedule…" : ""}</p>
+        data-tooltip="Ask a question to an LLM" hint="Shift+Enter to send." required
+        placeholder={inputPlaceholders.scheduleQuestion} onChange={(event) => setQuestion(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" || !event.shiftKey || event.nativeEvent.isComposing) return;
+          event.preventDefault();
+          if (!event.repeat) event.currentTarget.form?.requestSubmit();
+        }} />
+      <label className={styles.scope}><Checkbox checked={includeUnpublished} disabled={pending || saving} onChange={(event) => void saveScope(event.target.checked)} /> Include Unpublished Rotas</label>
+      <p className="field-help" role="status">{pending ? "Checking the schedule…" : notice}</p>
+      {operationError && <p className="form-error" role="alert">{operationError}</p>}
       <div className={styles.actions}>
-        {turns.length > 0 && <button type="button" className="quiet-button" disabled={pending} onClick={() => setTurns([])}>Clear Chat</button>}
+        {turns.length > 0 && <button type="button" className="quiet-button" disabled={pending || saving} onClick={() => void clearChat()}>Clear Chat</button>}
         {pending && <button type="button" className="quiet-button" onClick={() => active.current?.abort()}>Cancel</button>}
-        <button type="submit" disabled={pending || !question.trim()} aria-busy={pending}>
+        <button type="submit" disabled={pending || saving || !question.trim()} aria-busy={pending}>
           <PendingButtonContent pending={pending} pendingLabel="Searching…">Send</PendingButtonContent>
         </button>
       </div>

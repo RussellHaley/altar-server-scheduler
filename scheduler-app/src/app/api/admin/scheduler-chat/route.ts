@@ -3,12 +3,16 @@ import { z } from "zod";
 import { auth } from "@/auth";
 import { maxChatQuestionLength, type SchedulerChatReply } from "@/lib/scheduler-chat";
 import { chatFeedbackProof } from "@/lib/scheduler-chat/feedback-proof";
+import { appendChatTurn, getSavedChat, type SchedulerChatContext } from "@/lib/scheduler-chat/history";
 import { schedulerChatEnabled, schedulerInference } from "@/lib/scheduler-chat/inference";
 import { answerSchedulerQuestion, type SchedulerSearchMetrics } from "@/lib/scheduler-chat/search";
+import { SchedulerChatError, type ChatFailureReason } from "@/lib/scheduler-chat/telemetry";
 
 export const runtime = "nodejs";
 
-const inputSchema = z.strictObject({ question: z.string().trim().min(1).max(maxChatQuestionLength), includeUnpublished: z.boolean() });
+const inputSchema = z.strictObject({
+  question: z.string().trim().min(1).max(maxChatQuestionLength), includeUnpublished: z.boolean(), version: z.int().nonnegative(),
+});
 const maxBodyBytes = 4096;
 const maxCallsPerHour = 30;
 const hourMs = 3_600_000;
@@ -32,15 +36,20 @@ export async function POST(request: Request) {
   }
   const requestId = randomUUID();
   const started = performance.now();
-  const metrics: SchedulerSearchMetrics = { category: "unclassified", inferenceCalls: 0, schedulerCalls: 0, inputTokens: 0, outputTokens: 0 };
+  const metrics: SchedulerSearchMetrics = {
+    category: "unclassified", phase: "request", inferenceCalls: 0, schedulerCalls: 0,
+    schedulerDurationMs: 0, inputTokens: 0, outputTokens: 0,
+  };
   const accountId = session.user.id;
   const inference = schedulerInference();
-  function respond(status: number, outcome: string, body: SchedulerChatReply | { error: string }, errorType?: string) {
+  function respond(status: number, outcome: string, body: SchedulerChatReply | { error: string },
+    failure?: { reason: ChatFailureReason | "scheduler_lookup_failed" | "history_storage_failed" | "unexpected_error"; providerStatus?: number }) {
     const { requestSummary = "No validated scheduler lookup", ...requestMetrics } = metrics;
     console.info(JSON.stringify({
       event: "scheduler_chat_request", timestamp: new Date().toISOString(), requestId, accountId,
       provider: inference?.provider ?? null, model: inference?.model ?? null,
-      durationMs: Math.round(performance.now() - started), status, outcome, errorType, ...requestMetrics,
+      durationMs: Math.round(performance.now() - started), status, outcome, ...requestMetrics,
+      failureReason: failure?.reason, providerStatus: failure?.providerStatus,
       requestSummary: (process.env.SCHEDULER_CHAT_LOG_SUMMARY ?? "true") === "true" ? requestSummary : undefined,
     }));
     const headers = new Headers({ "Cache-Control": "no-store", "X-Request-ID": requestId });
@@ -91,12 +100,30 @@ export async function POST(request: Request) {
   const timeout = AbortSignal.timeout(timeoutMs);
   const signal = AbortSignal.any([request.signal, timeout]);
   try {
-    const reply = await answerSchedulerQuestion({ ...input.data, accountId, inference, signal, metrics });
+    metrics.phase = "history";
+    const chat = await getSavedChat(accountId);
+    const changed = { error: "This chat changed in another tab. Reopen the chat and try again." };
+    if (chat.version !== input.data.version) return respond(409, "chat_changed", changed);
+    let context: SchedulerChatContext | undefined;
+    const reply = await answerSchedulerQuestion({
+      ...input.data, accountId, inference, signal, metrics, previous: chat.context,
+      remember: (resolved) => { context = resolved; },
+    });
+    signal.throwIfAborted();
+    metrics.phase = "history";
+    if (!await appendChatTurn(chat, { requestId, question: input.data.question, reply }, context)) {
+      return respond(409, "chat_changed", changed);
+    }
+    metrics.phase = "response";
     return respond(200, reply.kind === "clarify" ? "clarification" : "completed", reply);
   } catch (error) {
     if (request.signal.aborted) return respond(499, "cancelled", { error: "Search cancelled." });
     if (timeout.aborted) return respond(504, "timed_out", { error: "The search timed out. Try again." });
-    return respond(502, "failed", { error: "Scheduling Assistant is temporarily unavailable." }, error instanceof Error ? error.constructor.name : typeof error);
+    const failure = error instanceof SchedulerChatError
+      ? { reason: error.reason, providerStatus: error.providerStatus }
+      : { reason: metrics.phase === "scheduler_lookup" ? "scheduler_lookup_failed" as const
+        : metrics.phase === "history" ? "history_storage_failed" as const : "unexpected_error" as const };
+    return respond(502, "failed", { error: "Scheduling Assistant is temporarily unavailable." }, failure);
   } finally {
     active = false;
   }

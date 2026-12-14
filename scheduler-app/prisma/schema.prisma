@@ -61,6 +61,7 @@ model UserAccount {
   availabilityOverridesCreated AvailabilityOverride[]
   serviceUnavailabilitiesCreated ServiceUnavailability[]
   schedulerChatFeedback        SchedulerChatFeedback[]
+  schedulerChat                SchedulerChat?
   pushDevices                  PushDevice[]
   lastPushTestAt                DateTime?
   createdAt                    DateTime               @default(now())
@@ -331,6 +332,15 @@ model SchedulingBatch {
 
   @@unique([actorId, environment, idempotencyKey])
   @@index([expiresAt])
+}
+
+model SchedulerChat {
+  accountId          String      @id
+  account            UserAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  includeUnpublished Boolean     @default(false)
+  version            Int         @default(0)
+  turns              Json        @default("[]")
+  context            Json?
 }
 
 model SchedulerChatFeedback {
