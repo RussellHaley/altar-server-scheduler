@@ -3,6 +3,8 @@
 This is the portable application layer for the altar-server scheduler. It is
 deliberately independent of AWS, Azure, DigitalOcean, and Weebly.
 
+See the [product roadmap](../docs/scheduler-roadmap.md) for Home Screen installation, email, Web Push and urgent SMS.
+
 ## Local development
 
 Requirements: Docker Desktop.

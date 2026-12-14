@@ -1,10 +1,12 @@
 # Scheduler deployment and releases
 
-- DigitalOcean currently serves `rota.sjhn.ca`. The Servarica deployment uses shared services maintained in the sibling `servarica-vps-infra` repository. Follow [the cutover roadmap](vps01-deployment-plan.md) and [deployment instructions](deployment/README.md).
+- Servarica VPS01 serves `rota.sjhn.ca` using shared services maintained in the sibling `servarica-vps-infra` repository. Follow the [deployment instructions](deployment/README.md). The [scheduler cutover plan](vps01-deployment-plan.md) is historical.
 - Use an isolated database for migrations, fixture data and auth testing. Before a live migration or cutover, verify an off-server backup and a restore. Honor any operator pause before taking the backup or changing either host.
 - Keep the runtime and migration database roles distinct on shared PostgreSQL. Check readiness with the runtime role and verify the rehearsal hostname reaches the intended VPS and revision before updating public DNS.
 - Use annotated `vYYYY.MM.N` release tags on reviewed commits. Check local and remote tags first. Build from the tag, compare loaded image fingerprints to release evidence before migrations, and keep the previous release and backup available.
 - Keep deployment secrets, database dumps, credentials, SBOMs and vulnerability reports in private storage. Run npm audit and scan the built image off-host.
+- For routine releases use the [VPS01 command list](../VPS01-COMMANDS.md#scheduler). The existing public VPS01 deployment uses the `trial` Compose profile. Let the operator run the production deploy command during this release session unless they ask the agent to deploy. Reuse the verified bundle when retrying a transfer and have the operator verify sign-in and the rota after the revision check.
+- Use `npm run check` for type and unit checks, and `npm run db:deploy` to apply pending Prisma migrations locally. The workspace `test-db` command migrates and seeds one disposable PostgreSQL template, then runs each integration case on its own clone. Preserve the history of deployed Prisma migrations.
 
 # Project UI instructions
 

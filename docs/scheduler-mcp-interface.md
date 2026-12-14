@@ -159,6 +159,14 @@ Mass changes use explicit rows in `changes`, with an operation of `add`, `cancel
 
 Use predictable issue codes such as `INVALID_DOCUMENT`, `MASS_CONFLICT`, `POSITION_OCCUPIED`, `INELIGIBLE_SERVER`, `AVAILABILITY_CONFLICT`, `STALE_PREVIEW`, `APPROVAL_REQUIRED` and `PREVIEW_EXPIRED`. A valid preview can contain warnings and blocking row errors. A failed apply returns a structured tool error with the next action. Keep raw uploads and unnecessary personal data out of logs.
 
+### Follow-up after v2026.12.2
+
+Review whether the scheduler can offer a single **Apply Changes** action for
+Mass changes when the administrator reviews and applies the batch on the same
+page. Record the explicit approval and apply the exact reviewed plan in one
+transaction, preserving the stale-preview checks and audit log. The separate
+approval step supports applying a batch later through the scheduling assistant.
+
 ## Access and deployment
 
 Proposed endpoint for a remote client is authenticated Streamable HTTP over HTTPS, with the trial and production configured separately. Choose the target MCP client, supported protocol revision and authorization provider before deploying it. For remote HTTP authorization, follow the MCP discovery and access-token requirements for that revision. Each request must resolve to an enrolled scheduler account and pass the same administrator authorization used by the app. Bind credentials, previews and idempotency records to the target environment. [MCP Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http) · [MCP authorization](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization)

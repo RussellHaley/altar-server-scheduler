@@ -1,8 +1,10 @@
 # VPS01 website deployment plan
 
+> **Scheduler migration complete.** The operator confirmed that `rota.sjhn.ca` has moved to VPS01. The DigitalOcean stop point and scheduler cutover steps below are historical. This update covers only the scheduler.
+
 Run one shared Caddy instance on `vps01.winlua.net` for the scheduler, the VFGPA Airsoft inventory, and the main WinLua site. Each site will have its own deployment so it can be updated independently. Move the scheduler after the new VPS has proven it can serve HTTPS and restore the scheduler database.
 
-## Stop point for tonight
+## Historical scheduler stop point
 
 Resume at **taking the scheduler backup on DigitalOcean**. Before any live image change, reboot, migration or DNS change, identify the running trial Compose project and database, take a PostgreSQL custom dump, and verify the off-server copy and its checksum. Check the dump catalog with `pg_restore --list`, then prove recovery with an isolated restore. The current deployment uses the `sjhn-scheduler-trial` Compose project under `/opt/sjhn-scheduler`, with database `scheduler`. The existing production backup script defaults to the production profile, so use the verified trial project for this dump. Record the source image IDs, Git revision, current DNS targets and where to retrieve the previous release and secrets. Confirm a separate Airsoft backup before changing its database or rebooting VPS01.
 
