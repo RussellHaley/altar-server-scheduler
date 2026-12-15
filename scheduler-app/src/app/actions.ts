@@ -1,8 +1,8 @@
 "use server";
 
+import { invitationPresentation, newInvitationCredential, newProfileFields } from "@/lib/account-invitation";
 import { queueReviewedTexts } from "@/lib/urgent-texts";
 import { recordPublicationNotice } from "@/lib/schedule-notices";
-import { emailEnabled, sendParishEmail } from "@/lib/parish-email";
 import { checkAdminPassword } from "@/lib/admin-password";
 import { createHash } from "node:crypto";
 import { importCalendar } from "@/lib/calendar-import";
@@ -14,7 +14,6 @@ import { adminMassCalendarHref, monthLabel } from "@/lib/calendar-month";
 import { standardTorchbearerCount, extendedTorchbearerCount, torchbearerPairSize } from "../../prisma/staffing-rules";
 import { daysPerWeek } from "@/lib/calendar-date";
 import { minutesPerHour } from "@/lib/time-units";
-import { invitationValidityDays } from "@/lib/enrollment-policy";
 import { inputLimits, monthlyLimits } from "@/lib/input-limits";
 
 import { volunteerSignInHref } from "@/lib/sign-in-destination";
@@ -40,7 +39,7 @@ import { AssignmentValidationError, clearPositionAssignment, savePositionAssignm
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
-import { hashEnrollmentToken, createEnrollmentToken, addDays, isInvitationUsable } from "@/lib/enrollment";
+import { hashEnrollmentToken, isInvitationUsable } from "@/lib/enrollment";
 import { prisma } from "@/lib/prisma";
 import { ensureStarterConfiguration } from "../../prisma/starter-configuration";
 import { Prisma } from "@prisma/client";
@@ -290,47 +289,68 @@ export async function saveOwnAccountName(_: { success: boolean; message: string 
   } catch { return { success: false, message: "The name could not be saved. Please try again." }; }
 }
 
-export async function createEnrollmentInvitation(_: { success: boolean; message: string }, formData: FormData) {
-  let token: string;
+type EnrollmentInvitationResult = { success: boolean; message: string; qr?: string; url?: string };
+
+export async function createEnrollmentInvitation(_: EnrollmentInvitationResult, formData: FormData): Promise<EnrollmentInvitationResult> {
   try {
     const actorId = await requireAdmin();
-    const email = z.string().trim().email().transform((value) => value.toLowerCase()).parse(formData.get("email"));
+    const email = z.email().max(254).parse(String(formData.get("email") ?? "").trim().toLowerCase());
+    const displayName = z.string().trim().min(1).max(inputLimits.accountName).parse(formData.get("displayName"));
+    const phone = z.string().trim().max(inputLimits.phone).parse(formData.get("phone") ?? "") || null;
     const mode = z.enum(["account-only", "existing", "new"]).parse(formData.get("profileMode"));
-    token = createEnrollmentToken();
-    const invitationId = await prisma.$transaction(async (tx) => {
-      let targetProfileId: string | undefined;
-      if (mode !== "account-only") {
-        const account = await tx.userAccount.findUnique({ where: { email }, include: { adultProfile: true } });
-        if (account?.adultProfile) throw new Error("This account already has a server profile. Open it in Existing Accounts.");
-        if (mode === "existing") {
-          const profile = await tx.serverProfile.findUnique({ where: { id: z.string().min(1).parse(formData.get("profileId")) } });
-          if (!profile || profile.kind !== "ADULT" || profile.accountId) throw new Error("Choose an adult server profile that is not already linked.");
-          targetProfileId = profile.id;
-        } else {
-          const data = z.object({ firstName: z.string().trim().min(1).max(inputLimits.profileName), lastName: z.string().trim().min(1).max(inputLimits.profileName), dateOfBirth: dateSchema }).parse(Object.fromEntries(formData));
-          if (data.dateOfBirth > parishDateKey(new Date())) throw new Error("The date of birth cannot be in the future.");
-          const profile = await tx.serverProfile.create({ data: { ...data, dateOfBirth: new Date(`${data.dateOfBirth}T00:00:00Z`), kind: "ADULT" } });
-          targetProfileId = profile.id;
-          await tx.auditEvent.create({ data: { actorId, entityType: "ServerProfile", entityId: profile.id, action: "create", summary: "Created adult server with enrollment invitation" } });
-        }
+    const newProfile = mode === "new" ? newProfileFields.parse(Object.fromEntries(formData)) : undefined;
+    if (newProfile && newProfile.dateOfBirth > parishDateKey(new Date())) throw new Error("The date of birth cannot be in the future.");
+    const targetProfileId = mode === "existing" ? z.string().min(1).parse(formData.get("profileId")) : undefined;
+    const credential = newInvitationCredential(email);
+    const presentation = await invitationPresentation({ email, ...credential });
+    await prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${email}, 0))::text`;
+      if (await tx.userAccount.count({ where: { email } })) throw new Error("This email already has an account.");
+      if (await tx.enrollmentInvitation.count({ where: { email, usedAt: null, cancelledAt: null, expiresAt: { gt: new Date() } } })) {
+        throw new Error("There is already a pending invitation for this email. Find it under Invitations to share or replace it.");
       }
-      const invitation = await tx.enrollmentInvitation.create({ data: { email, tokenHash: hashEnrollmentToken(token), createdById: actorId, expiresAt: addDays(new Date(), invitationValidityDays), targetProfileId } });
-      await tx.auditEvent.create({ data: { actorId, entityType: "EnrollmentInvitation", entityId: invitation.id, action: "create", summary: `Created enrollment invitation for ${email}` } });
-      return invitation.id;
+      if (targetProfileId && !await tx.serverProfile.count({ where: { id: targetProfileId, kind: "ADULT", accountId: null } })) {
+        throw new Error("Choose an adult serving profile that is still unlinked.");
+      }
+      const invitation = await tx.enrollmentInvitation.create({ data: {
+        email, displayName, phone, newProfile, targetProfileId, createdById: actorId, ...credential,
+      } });
+      await tx.auditEvent.create({ data: { actorId, entityType: "EnrollmentInvitation", entityId: invitation.id, action: "create", summary: "Created a first-sign-in invitation" } });
     });
-    if (emailEnabled() && process.env.AUTH_URL) {
-      const url = new URL("/enroll/" + token, process.env.AUTH_URL);
-      try {
-        const sent = await sendParishEmail(email, "SJHN Scheduler enrollment", "The parish has invited you to enroll in Scheduler. Open " + url.href, invitationId);
-        if (!sent.ok) throw new Error();
-      } catch {
-        await audit(actorId, "EnrollmentInvitation", invitationId, "email-unconfirmed", "Enrollment email could not be confirmed. Share the invitation directly.");
-      }
-    }
+    revalidatePath("/admin/accounts");
+    return { success: true, message: "Share this invitation with the adult. It expires in 15 minutes.", ...presentation };
   } catch (error) { return { success: false, message: scheduleError(error) }; }
-  revalidatePath("/admin/accounts");
-  revalidatePath("/admin/servers");
-  redirect(`/admin/accounts?created=${encodeURIComponent(token)}`);
+}
+
+export async function showEnrollmentInvitation(_: EnrollmentInvitationResult, formData: FormData): Promise<EnrollmentInvitationResult> {
+  try {
+    const actorId = await requireAdmin();
+    const id = z.string().min(1).parse(formData.get("invitationId"));
+    if (formData.get("operation") === "reissue") {
+      const result = await prisma.$transaction(async tx => {
+        const original = await tx.enrollmentInvitation.findUniqueOrThrow({ where: { id } });
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${original.email}, 0))::text`;
+        await tx.$queryRaw`SELECT id FROM "EnrollmentInvitation" WHERE id = ${id} FOR UPDATE`;
+        const invitation = await tx.enrollmentInvitation.findUniqueOrThrow({ where: { id } });
+        if (invitation.usedAt || invitation.cancelledAt || invitation.invitationType !== "NEW_ADULT_ACCOUNT" ||
+            await tx.userAccount.count({ where: { email: invitation.email } })) throw new Error("This invitation can no longer be reissued.");
+        if (await tx.enrollmentInvitation.count({ where: { id: { not: id }, email: invitation.email, usedAt: null, cancelledAt: null, expiresAt: { gt: new Date() } } })) {
+          throw new Error("There is already a pending invitation for this email.");
+        }
+        const displayName = invitation.displayName ?? z.string().trim().min(1).max(inputLimits.accountName).parse(formData.get("displayName"));
+        const credential = newInvitationCredential(invitation.email);
+        const presentation = await invitationPresentation({ email: invitation.email, ...credential });
+        await tx.enrollmentInvitation.update({ where: { id }, data: { ...credential, displayName } });
+        await tx.auditEvent.create({ data: { actorId, entityType: "EnrollmentInvitation", entityId: id, action: "reissue", summary: "Replaced a first-sign-in invitation" } });
+        return presentation;
+      });
+      revalidatePath("/admin/accounts");
+      return { success: true, message: "Invitation reissued. Any earlier link has stopped working.", ...result };
+    }
+    const invitation = await prisma.enrollmentInvitation.findUniqueOrThrow({ where: { id } });
+    if (!isInvitationUsable(invitation)) throw new Error("This invitation is no longer pending.");
+    return { success: true, message: "Share this link or QR code with the invited adult.", ...await invitationPresentation(invitation) };
+  } catch (error) { return { success: false, message: scheduleError(error) }; }
 }
 
 export async function cancelEnrollmentInvitation(_: { success: boolean; message: string }, formData: FormData) {
@@ -369,11 +389,17 @@ export async function acceptEnrollmentInvitation(_: { success: boolean; message:
     }).parse(Object.fromEntries(formData));
     const email = session.user.email.toLowerCase();
     const invitation = await prisma.enrollmentInvitation.findUnique({ where: { tokenHash: hashEnrollmentToken(data.token) } });
-    if (!invitation || !isInvitationUsable(invitation)) throw new Error("Invitation is invalid or has expired");
+    if (!invitation || invitation.displayName || !isInvitationUsable(invitation)) throw new Error("Invitation is invalid or has expired");
     if (invitation.email.toLowerCase() !== email) throw new Error("This invitation belongs to a different email address");
     const authUser = await prisma.user.findUnique({ where: { email } });
     if (!authUser && !(session.user.localSignIn && localInvitationLoginEnabled())) throw new Error("Sign in again to accept this invitation.");
     await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "EnrollmentInvitation" WHERE id = ${invitation.id} FOR UPDATE`;
+      const current = await tx.enrollmentInvitation.findUnique({ where: { id: invitation.id } });
+      if (!current || current.displayName || current.tokenHash !== invitation.tokenHash || !isInvitationUsable(current)) {
+        throw new Error("This invitation is no longer available.");
+      }
+
       const userAccount = await tx.userAccount.upsert({
         where: { email },
         update: {

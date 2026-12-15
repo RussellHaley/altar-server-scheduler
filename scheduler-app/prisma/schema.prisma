@@ -221,6 +221,10 @@ model EnrollmentInvitation {
   id              String         @id @default(cuid())
   email           String
   tokenHash       String         @unique
+  encryptedToken  String?
+  displayName     String?
+  phone           String?
+  newProfile      Json?
   invitationType  InvitationType @default(NEW_ADULT_ACCOUNT)
   targetProfileId String?
   targetProfile   ServerProfile? @relation("InvitationTargetProfile", fields: [targetProfileId], references: [id], onDelete: SetNull)

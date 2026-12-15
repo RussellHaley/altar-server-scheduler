@@ -29,7 +29,7 @@ export function AccessCode() {
   useEffect(() => {
     let current = true;
     setRecipient(null);
-    if (/^[A-Za-z0-9_-]{27}$/.test(token)) void identifyAccess(token).then(name => { if (current) setRecipient(name); }).catch(() => {});
+    if (/^(?:[A-Za-z0-9_-]{27}|[A-Za-z0-9_-]{43})$/.test(token)) void identifyAccess(token).then(name => { if (current) setRecipient(name); }).catch(() => {});
     return () => { current = false; };
   }, [token]);
   useEffect(() => {

@@ -1,5 +1,6 @@
 "use server";
 
+import { accountInvitationCode } from "@/lib/account-invitation";
 import { AuthError } from "next-auth";
 import { hashEnrollmentToken } from "@/lib/enrollment";
 import { revalidatePath } from "next/cache";
@@ -90,6 +91,12 @@ export async function endAccess(form: FormData) {
 }
 
 export async function identifyAccess(token: string) {
+  if (accountInvitationCode.test(token)) {
+    const invitation = await prisma.enrollmentInvitation.findFirst({ where: {
+      tokenHash: hashEnrollmentToken(token), expiresAt: { gt: new Date() }, usedAt: null, cancelledAt: null, encryptedToken: { not: null },
+    }, select: { displayName: true } });
+    return invitation?.displayName ?? null;
+  }
   if (!/^[A-Za-z0-9_-]{27}$/.test(token)) return null;
   const grant = await prisma.signInGrant.findFirst({ where: { tokenHash: hashEnrollmentToken(token), expiresAt: { gt: new Date() }, account: { disabledAt: null } },
     select: { childProfileId: true, accountId: true, account: { select: { displayName: true } } } });

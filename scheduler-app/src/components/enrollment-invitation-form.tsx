@@ -1,5 +1,6 @@
 "use client";
 
+import { CopyLink } from "./copy-link";
 import { TextField } from "./text-field";
 import { FormFeedback } from "./form-feedback";
 import { ButtonSpinner } from "@/components/button-spinner";
@@ -17,10 +18,18 @@ export function EnrollmentInvitationForm({ profiles, today, onPendingChange, onC
   const [mode, setMode] = useState("account-only");
   const [state, action, pending] = useActionState(createEnrollmentInvitation, { success: false, message: "" });
   useEffect(() => { onPendingChange?.(pending); return () => onPendingChange?.(false); }, [pending, onPendingChange]);
+  if (state.qr && state.url) return <div className="form">
+    <p role="status">{state.message}</p>
+    <img src={state.qr} width={240} height={240} alt="QR code for first sign-in" />
+    <CopyLink path={state.url} label="Enrollment link" />
+    {onCancel && <button type="button" className="quiet-button" onClick={onCancel}>Done</button>}
+  </div>;
   return <form action={action} className="form">
-    <fieldset disabled={pending} className="form-fields form-fields-two"><TextField label="Email Address" fieldClassName="field-full" hint="Use the adult’s own email address." autoFocus value={fields.email} onChange={(event) => update("email", event.target.value)} name="email" placeholder={inputPlaceholders.email} type="email" required />
-      <TextField select label={"Will This Adult Serve?"} fieldClassName="field-full" name="profileMode" value={mode} onChange={(event) => setMode(event.target.value)}><option value="account-only">No — Account Only</option><option value="existing">Yes — Existing Server</option><option value="new">Yes — New Server</option></TextField>
-      {mode === "existing" && <TextField select label={"Server Profile"} fieldClassName="field-full" value={fields.profileId} onChange={(event) => update("profileId", event.target.value)} name="profileId" required><option value="">Choose Their Profile</option>{profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}</TextField>}
+    <fieldset disabled={pending} className="form-fields form-fields-two"><TextField label="Adult’s Name" name="displayName" fieldClassName="field-full" maxLength={inputLimits.accountName} autoComplete="off" required />
+    <TextField label="Phone (Optional)" name="phone" type="tel" maxLength={inputLimits.phone} />
+    <TextField label="Email Address" fieldClassName="field-full" hint="Use the adult’s own email address." autoFocus value={fields.email} onChange={(event) => update("email", event.target.value)} name="email" placeholder={inputPlaceholders.email} type="email" required />
+      <TextField select label="Serving Profile" fieldClassName="field-full" name="profileMode" value={mode} onChange={(event) => setMode(event.target.value)}><option value="account-only">None</option><option value="existing">Link Existing</option><option value="new">Create</option></TextField>
+      {mode === "existing" && <TextField select label="Existing Serving Profile" fieldClassName="field-full" value={fields.profileId} onChange={(event) => update("profileId", event.target.value)} name="profileId" required><option value="">Choose Their Profile</option>{profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}</TextField>}
       {mode === "new" && <><TextField label="First Name" value={fields.firstName} onChange={(event) => update("firstName", event.target.value)} name="firstName" placeholder={inputPlaceholders.firstName} required maxLength={inputLimits.profileName} autoComplete="given-name" /><TextField label="Last Name" value={fields.lastName} onChange={(event) => update("lastName", event.target.value)} name="lastName" placeholder={inputPlaceholders.lastName} required maxLength={inputLimits.profileName} autoComplete="family-name" /><TextField label={"Date Of Birth"} fieldClassName="field-full" value={fields.dateOfBirth} onChange={(event) => update("dateOfBirth", event.target.value)} name="dateOfBirth" type="date" max={today} required /></>}
       {mode !== "account-only" && <p className="field-help field-full">Their server profile will be linked automatically when they accept. Qualifications are added separately.</p>}
     </fieldset>

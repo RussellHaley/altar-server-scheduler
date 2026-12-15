@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma";
 export default async function EnrollmentPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const invitation = await prisma.enrollmentInvitation.findUnique({ where: { tokenHash: hashEnrollmentToken(token) }, include: { targetProfile: true } });
-  if (!invitation || !isInvitationUsable(invitation)) return <main className="shell auth-page"><section className="card auth-panel"><h1>Invitation Unavailable</h1><p>This invitation has expired, was cancelled or has already been used. Ask your scheduler for a new link.</p><a href="/signin">Go To Sign In →</a></section></main>;
+  if (!invitation || invitation.displayName || !isInvitationUsable(invitation)) return <main className="shell auth-page"><section className="card auth-panel"><h1>Invitation Unavailable</h1><p>This invitation has expired, was cancelled or has already been used. Ask your scheduler for a new link.</p><a href="/signin">Go To Sign In →</a></section></main>;
   const session = await auth();
   const google = googleSignInConfigured();
   const local = localInvitationLoginEnabled();

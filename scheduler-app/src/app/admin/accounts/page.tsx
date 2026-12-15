@@ -1,6 +1,4 @@
-import { CreateParishAccount } from "@/components/create-parish-account";
-import { invitationStatus, invitationValidityDays } from "@/lib/enrollment-policy";
-import { CopyLink } from "@/components/copy-link";
+import { invitationStatus } from "@/lib/enrollment-policy";
 import { InvitationsTable } from "@/components/invitations-table";
 import { parishShortDate } from "@/lib/parish-time";
 import { InfoPopover } from "@/components/info-popover";
@@ -13,11 +11,9 @@ import { parishDateKey } from "@/lib/parish-time";
 import { isInvitationUsable } from "@/lib/enrollment";
 import { prisma } from "@/lib/prisma";
 
-export default async function AccountAdminPage({ searchParams }: { searchParams: Promise<{ created?: string }> }) {
+export default async function AccountAdminPage() {
   const session = await auth();
   if (!session?.user?.isAdministrator) return <main className="shell accounts-page"><h1>Administrator access required</h1></main>;
-  const params = await searchParams;
-  const createdToken = params.created;
   const [users, invitations, profiles] = await Promise.all([
     prisma.userAccount.findMany({
       include: {
@@ -37,16 +33,13 @@ export default async function AccountAdminPage({ searchParams }: { searchParams:
   const needsName = currentAccount && accountNameMissing(accountName(currentAccount), currentAccount.email);
   const now = new Date();
   return <main className="shell accounts-page">
-    <header className="page-heading-actions"><div className="page-title-with-help"><h1>Accounts</h1><InfoPopover id="accounts-help" title="About Accounts" label="About Accounts"><p>Manage sign-in accounts, contact details, access and server profiles.</p><p>Invite an adult using their email address. Invitation links work only for that address and expire after {invitationValidityDays} days. Parents can manage children through their own account.</p></InfoPopover></div><CreateParishAccount profiles={profiles} /><CreateInvitationDialog profiles={profiles.map((profile) => ({ id: profile.id, name: `${profile.firstName} ${profile.lastName}` }))} today={parishDateKey(new Date())} needsName={Boolean(needsName)} completionKey={createdToken} /></header>
-    {createdToken && <section className="card">
-      <h2 id="created-invitation-title" tabIndex={-1}>Invitation link created</h2>
-      <p>Copy this link and send it to the invited person.</p>
-      <CopyLink key={createdToken} path={`/enroll/${encodeURIComponent(createdToken)}`} label="Enrollment link" />
-    </section>}
+    <header className="page-heading-actions"><div className="page-title-with-help"><h1>Accounts</h1><InfoPopover id="accounts-help" title="About Accounts" label="About Accounts"><p>Manage sign-in accounts, contact details, access and server profiles.</p><p>Create an invitation to share with the adult. The account appears after they accept. Parents can manage children through their own account.</p></InfoPopover></div><CreateInvitationDialog profiles={profiles.map((profile) => ({ id: profile.id, name: `${profile.firstName} ${profile.lastName}` }))} today={parishDateKey(new Date())} needsName={Boolean(needsName)} /></header>
     <AccountList accounts={users.map((user) => ({ id: user.id, name: accountName(user), email: user.email, isAdministrator: user.isAdministrator, serverName: user.adultProfile ? `${user.adultProfile.firstName} ${user.adultProfile.lastName}` : null, serverId: user.adultProfile?.id ?? null, minorCount: user.managedMinors.length }))} />
     <InvitationsTable invitations={invitations.map((invitation) => {
       const account = invitation.usedBy ?? users.find((user) => user.email.toLowerCase() === invitation.email.toLowerCase());
-      return { id: invitation.id, email: invitation.email, name: account ? accountName(account) : invitation.targetProfile ? `${invitation.targetProfile.firstName} ${invitation.targetProfile.lastName}` : invitation.email, creatorId: invitation.createdBy.id, creatorName: accountName(invitation.createdBy), status: invitationStatus(invitation, now), createdAt: invitation.createdAt.toISOString(), createdLabel: parishShortDate(invitation.createdAt), expiresAt: invitation.expiresAt.toISOString(), expiresLabel: parishShortDate(invitation.expiresAt), usable: isInvitationUsable(invitation, now) };
+      return { id: invitation.id, email: invitation.email, name: invitation.displayName ?? (account ? accountName(account) : invitation.targetProfile ? `${invitation.targetProfile.firstName} ${invitation.targetProfile.lastName}` : invitation.email), creatorId: invitation.createdBy.id, creatorName: accountName(invitation.createdBy), status: invitationStatus(invitation, now), createdAt: invitation.createdAt.toISOString(), createdLabel: parishShortDate(invitation.createdAt), expiresAt: invitation.expiresAt.toISOString(), expiresLabel: parishShortDate(invitation.expiresAt), usable: isInvitationUsable(invitation, now), shareable: Boolean(invitation.encryptedToken) && isInvitationUsable(invitation, now),
+        reissuable: !account && !invitation.usedAt && !invitation.cancelledAt && invitation.invitationType === "NEW_ADULT_ACCOUNT" &&
+          (!invitation.encryptedToken || invitation.expiresAt <= now), needsName: !invitation.displayName };
     })} />
   </main>;
 }

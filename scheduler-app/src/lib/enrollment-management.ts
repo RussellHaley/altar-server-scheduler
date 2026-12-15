@@ -7,7 +7,7 @@ export async function cancelInvitation(tx: Prisma.TransactionClient, actorId: st
   if (invitation.usedAt) throw new Error("This invitation has already been used and cannot be cancelled.");
   if (invitation.cancelledAt) return;
   // Acceptance and cancellation compete on one conditional write; only the winning operation is audited.
-  const changed = await tx.enrollmentInvitation.updateMany({ where: { id: invitationId, usedAt: null, cancelledAt: null }, data: { cancelledAt: new Date() } });
+  const changed = await tx.enrollmentInvitation.updateMany({ where: { id: invitationId, usedAt: null, cancelledAt: null }, data: { cancelledAt: new Date(), encryptedToken: null } });
   if (!changed.count) throw new Error("This invitation changed while it was being cancelled. Refresh the page.");
   await tx.auditEvent.create({ data: { actorId, entityType: "EnrollmentInvitation", entityId: invitationId, action: "cancel", summary: `Cancelled invitation for ${invitation.email}` } });
 }
@@ -20,7 +20,7 @@ export async function completeEnrollment(tx: Prisma.TransactionClient, invitatio
   if (invitation.email.toLowerCase() !== account.email.toLowerCase()) throw new Error("This invitation belongs to a different email address.");
   const accepted = await tx.enrollmentInvitation.updateMany({
     where: { id: invitation.id, usedAt: null, cancelledAt: null, expiresAt: { gt: new Date() } },
-    data: { usedAt: new Date(), usedById: accountId },
+    data: { usedAt: new Date(), usedById: accountId, encryptedToken: null },
   });
   if (!accepted.count) throw new Error("This invitation is no longer available.");
   if (invitation.targetProfileId) {

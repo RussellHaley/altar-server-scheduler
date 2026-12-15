@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { accountInvitationCode, redeemAccountInvitation } from "@/lib/account-invitation";
 import { createDeviceSession, redeemGrant, revokeDevices } from "@/lib/device-access";
 import { googleSignInConfigured, localInvitationLoginEnabled, trialSignInEnabled } from "@/lib/sign-in-configuration";
 import { hashEnrollmentToken, isInvitationUsable } from "@/lib/enrollment";
@@ -68,7 +69,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       id: "device-access", name: "Parish sign-in code",
       credentials: { token: {}, claim: {} },
       async authorize(input) {
-        const access = await redeemGrant(String(input.token ?? ""), String(input.claim ?? ""), await currentPushDevice());
+        const token = String(input.token ?? "");
+        const browserHash = await currentPushDevice();
+        const access = accountInvitationCode.test(token)
+          ? await redeemAccountInvitation(token, browserHash)
+          : await redeemGrant(token, String(input.claim ?? ""), browserHash);
         if (!access) return null;
         return { id: access.device.id, deviceSessionId: access.device.id,
           email: access.device.childProfileId ? null : access.account.email,
@@ -101,7 +106,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const invitationToken = String(credentials?.invitationToken ?? "");
         const invitation = localInvitationLoginEnabled() && invitationToken && invitationToken.length <= 256
           ? await prisma.enrollmentInvitation.findUnique({ where: { tokenHash: hashEnrollmentToken(invitationToken) }, include: { targetProfile: true } }) : null;
-        const validInvitation = !!invitation && invitation.email.toLowerCase() === email && isInvitationUsable(invitation);
+        const validInvitation = !!invitation && !invitation.displayName && invitation.email.toLowerCase() === email && isInvitationUsable(invitation);
         const account = await prisma.userAccount.findUnique({ where: { email }, include: { adultProfile: true, authUser: { select: { name: true } } } });
         const localAccount = localInvitationLoginEnabled() && !!account;
         if (!developmentLoginEmails().includes(email) && !validInvitation && !localAccount) return null;

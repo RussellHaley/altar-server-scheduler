@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { z } from "zod";
 import { auth } from "@/auth";
 import { hashEnrollmentToken } from "@/lib/enrollment";
@@ -48,23 +47,4 @@ export async function manageAccess(_: { message: string }, form: FormData) {
   } catch (error) { return { message: error instanceof Error && !("code" in error) ? error.message : "Account update could not be saved." }; }
   revalidatePath("/admin/accounts/" + target);
   return { message: "Account access updated." };
-}
-
-export async function createParishAccount(_: { message: string }, form: FormData) {
-  const user = (await auth())?.user;
-  if (!user?.isAdministrator) return { message: "Administrator access required." };
-  const data = z.object({ email: z.email().max(254), name: z.string().trim().min(1).max(120), phone: z.string().trim().max(40), profile: z.string().max(128) })
-    .safeParse(Object.fromEntries(form));
-  if (!data.success) return { message: "Enter the name and email, and check the optional phone and profile." };
-  let id: string;
-  try {
-    id = await prisma.$transaction(async tx => {
-      const account = await tx.userAccount.create({ data: { email: data.data.email.toLowerCase(), displayName: data.data.name, phonePrimary: data.data.phone || null } });
-      if (data.data.profile && !(await tx.serverProfile.updateMany({ where: { id: data.data.profile, kind: "ADULT", accountId: null },
-        data: { accountId: account.id } })).count) throw new Error();
-      await tx.auditEvent.create({ data: { actorId: user.id, entityType: "UserAccount", entityId: account.id, action: "create", summary: "Created parish sign-in account" } });
-      return account.id;
-    });
-  } catch { return { message: "Check whether the account or profile is already linked." }; }
-  redirect("/admin/accounts/" + id);
 }
