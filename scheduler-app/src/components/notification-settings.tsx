@@ -44,6 +44,10 @@ export function NotificationSettings({ publicKey, devices }: { publicKey: string
       try {
         const decision = await permissionRequest;
         setPermission(decision);
+        if (decision === "default") {
+          setMessage("Choose Allow for Notifications in your browser’s site permissions, then try again.");
+          return;
+        }
         if (decision !== "granted") return;
 
         await navigator.serviceWorker.register("/push-worker.js", { updateViaCache: "none" });
@@ -120,6 +124,7 @@ export function NotificationSettings({ publicKey, devices }: { publicKey: string
   return <section className="card" aria-labelledby="notification-settings-heading">
     <h2 id="notification-settings-heading">Notifications</h2>
     <p className="field-help">Enable notifications separately on each device. A test goes only to this device and includes no household details.</p>
+    <p className="field-help"><a href="/help#notifications">Help with browser notifications</a></p>
     {needsInstallation ? <p>On iPhone or iPad, <a href="/help#install-scheduler">add Scheduler to your Home Screen</a> and open it there to enable notifications.</p>
       : permission === "unsupported" ? <p>This browser does not support push notifications.</p>
       : permission === "denied" ? <p>Allow notifications for Scheduler in your browser or device settings, then return here.</p>

@@ -7,6 +7,9 @@ export const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 export const dateRange = { from: date, to: date };
 export const page = { cursor: z.string().regex(/^\d+$/).max(5).optional(), limit: z.number().int().min(1).max(150).optional() };
 const roleCode = z.string().trim().min(1).max(20);
+const slotIdTarget = z.strictObject({ slotId: id });
+const readableSlotTarget = z.strictObject({ date, time, roleCode, number: z.number().int().min(1).max(100), massName: z.string().trim().min(1).max(160).optional() });
+const assignmentTarget = z.union([slotIdTarget, readableSlotTarget]);
 export const serverImport = z.strictObject({
   schemaVersion: z.literal(1),
   profiles: z.array(z.strictObject({
@@ -22,13 +25,17 @@ export const serverImport = z.strictObject({
 
 export const rotaImport = z.strictObject({
   schemaVersion: z.literal(1), rotaId: id,
-  assignments: z.array(z.strictObject({ rowId: id, slotId: id, profileId: id })).max(600),
+  assignments: z.array(z.union([
+    z.strictObject({ rowId: id, slotId: id, profileId: id }),
+    z.strictObject({ rowId: id, slotId: z.never().optional(), target: assignmentTarget, profileId: id }),
+  ])).max(600),
 });
 export const assignmentChanges = z.strictObject({
   rotaId: id,
-  changes: z.array(z.strictObject({
-    slotId: id, expectedAssignmentId: id.nullable(), expectedProfileId: id.nullable(), profileId: id.nullable(),
-  })).min(1).max(200),
+  changes: z.array(z.union([
+    z.strictObject({ slotId: id, expectedAssignmentId: id.nullable(), expectedProfileId: id.nullable(), profileId: id.nullable() }),
+    z.strictObject({ slotId: z.never().optional(), rowId: id.optional(), target: assignmentTarget, expectedAssignmentId: id.nullable(), expectedProfileId: id.nullable(), profileId: id.nullable() }),
+  ])).min(1).max(200),
 });
 const localTime = { date, time };
 const expectedMass = z.strictObject({ ...localTime, state: z.enum(["SCHEDULED", "CANCELLED"]) });

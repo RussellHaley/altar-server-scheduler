@@ -1,22 +1,30 @@
 "use client";
 
-import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { GuildPageLoading } from "./guild-page-loading";
 
-type BeginLoading = (label: string) => () => void;
+type BeginLoading = (label: string, href?: string) => () => void;
 const PageLoadingContext = createContext<BeginLoading | null>(null);
 
 export function PageLoadingProvider({ children }: { children: ReactNode }) {
   const sources = useRef(new Set<symbol>());
   const frame = useRef<number | null>(null);
-  const [label, setLabel] = useState<string | null>(null);
-  const begin = useCallback<BeginLoading>((message) => {
+  const [loading, setLoading] = useState<{ label: string; href?: string } | null>(null);
+  const [showRecovery, setShowRecovery] = useState(false);
+  const isLoading = loading !== null;
+  useEffect(() => {
+    setShowRecovery(false);
+    if (!isLoading) return;
+    const timeout = window.setTimeout(() => setShowRecovery(true), 8000);
+    return () => window.clearTimeout(timeout);
+  }, [isLoading]);
+  const begin = useCallback<BeginLoading>((message, href) => {
     const source = Symbol();
     sources.current.add(source);
     if (frame.current !== null) cancelAnimationFrame(frame.current);
     frame.current = null;
     // Preserve the original message and emblem DOM during the handoff to a route fallback.
-    setLabel((current) => current ?? message);
+    setLoading(current => current ? (href && href !== current.href ? { ...current, href } : current) : { label: message, href });
     return () => {
       sources.current.delete(source);
       if (sources.current.size || frame.current !== null) return;
@@ -24,13 +32,16 @@ export function PageLoadingProvider({ children }: { children: ReactNode }) {
       frame.current = requestAnimationFrame(() => {
         frame.current = requestAnimationFrame(() => {
           frame.current = null;
-          if (!sources.current.size) setLabel(null);
+          if (!sources.current.size) setLoading(null);
         });
       });
     };
   }, []);
   useLayoutEffect(() => () => { if (frame.current !== null) cancelAnimationFrame(frame.current); }, []);
-  return <PageLoadingContext.Provider value={begin}>{children}{label !== null && <GuildPageLoading label={label} overlay />}</PageLoadingContext.Provider>;
+  return <PageLoadingContext.Provider value={begin}>{children}{loading && <GuildPageLoading label={loading.label} overlay onReload={showRecovery ? () => {
+    if (loading.href) window.location.assign(loading.href);
+    else window.location.reload();
+  } : undefined} />}</PageLoadingContext.Provider>;
 }
 
 export function usePageLoading() {

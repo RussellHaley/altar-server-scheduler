@@ -6,7 +6,7 @@ import { chatFeedbackProof } from "@/lib/scheduler-chat/feedback-proof";
 import { appendChatTurn, getSavedChat, type SchedulerChatContext } from "@/lib/scheduler-chat/history";
 import { schedulerChatEnabled, schedulerInference } from "@/lib/scheduler-chat/inference";
 import { answerSchedulerQuestion, type SchedulerSearchMetrics } from "@/lib/scheduler-chat/search";
-import { SchedulerChatError, type ChatFailureReason } from "@/lib/scheduler-chat/telemetry";
+import { SchedulerChatError, schedulerChatFailureMessage, type SchedulerChatFailure } from "@/lib/scheduler-chat/telemetry";
 
 export const runtime = "nodejs";
 
@@ -43,7 +43,7 @@ export async function POST(request: Request) {
   const accountId = session.user.id;
   const inference = schedulerInference();
   function respond(status: number, outcome: string, body: SchedulerChatReply | { error: string },
-    failure?: { reason: ChatFailureReason | "scheduler_lookup_failed" | "history_storage_failed" | "unexpected_error"; providerStatus?: number }) {
+    failure?: SchedulerChatFailure) {
     const { requestSummary = "No validated scheduler lookup", ...requestMetrics } = metrics;
     console.info(JSON.stringify({
       event: "scheduler_chat_request", timestamp: new Date().toISOString(), requestId, accountId,
@@ -118,12 +118,12 @@ export async function POST(request: Request) {
     return respond(200, reply.kind === "clarify" ? "clarification" : "completed", reply);
   } catch (error) {
     if (request.signal.aborted) return respond(499, "cancelled", { error: "Search cancelled." });
-    if (timeout.aborted) return respond(504, "timed_out", { error: "The search timed out. Try again." });
+    if (timeout.aborted) return respond(504, "timed_out", { error: "The search timed out. Try a shorter question or a narrower date range." });
     const failure = error instanceof SchedulerChatError
       ? { reason: error.reason, providerStatus: error.providerStatus }
       : { reason: metrics.phase === "scheduler_lookup" ? "scheduler_lookup_failed" as const
         : metrics.phase === "history" ? "history_storage_failed" as const : "unexpected_error" as const };
-    return respond(502, "failed", { error: "Scheduling Assistant is temporarily unavailable." }, failure);
+    return respond(502, "failed", { error: schedulerChatFailureMessage(failure) }, failure);
   } finally {
     active = false;
   }

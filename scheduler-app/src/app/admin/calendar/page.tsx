@@ -20,7 +20,11 @@ export default async function AdminCalendarPage({ searchParams }: { searchParams
       services: {
         where: { cancelledAt: null },
         orderBy: { startsAt: "asc" },
-        include: { template: { select: { key: true } }, slots: { select: staffingSelect } },
+        include: { template: { select: { key: true } }, slots: { select: {
+          ...staffingSelect,
+          slotNumber: true,
+          assignment: { select: { profileId: true, profile: { select: { firstName: true, lastName: true } } } },
+        } } },
       },
     },
     orderBy: { startDate: "desc" },
@@ -32,6 +36,15 @@ export default async function AdminCalendarPage({ searchParams }: { searchParams
   const selectedDay = query.day && /^\d{4}-\d{2}-\d{2}$/.test(query.day) ? query.day : undefined;
   const services = calendarServices(activeRotas);
   const publishedRotaIds = new Set(activeRotas.filter((rota) => rota.state === "PUBLISHED").map((rota) => rota.id));
+  const calendarRoster = (slots: typeof services[number]["slots"]) => {
+    const counts = new Map<string, number>();
+    for (const slot of slots) if (slot.state !== "CANCELLED") counts.set(slot.requirement.role.name, (counts.get(slot.requirement.role.name) ?? 0) + 1);
+    const label = (slot: typeof slots[number]) => `${slot.requirement.role.name}${(counts.get(slot.requirement.role.name) ?? 0) > 1 ? ` ${slot.slotNumber}` : ""}`;
+    return {
+      assigned: slots.flatMap((slot) => slot.assignment ? [{ name: `${slot.assignment.profile.firstName} ${slot.assignment.profile.lastName}`, role: label(slot) }] : []),
+      open: slots.filter((slot) => slot.state === "OPEN" && !slot.assignment).map(label),
+    };
+  };
 
   const calendarServiceIds = services.map((service) => service.id);
   const [ownRoles, ownUndos] = await Promise.all([ownCalendarRoles(session?.user?.id, calendarServiceIds), ownCalendarUndos(session?.user?.id, calendarServiceIds)]);
@@ -41,6 +54,6 @@ export default async function AdminCalendarPage({ searchParams }: { searchParams
       <h1>Administration calendar</h1>
     </header>
     {query.massDeleted === "1" && <p className="availability-saved" role="status">Mass deleted.</p>}
-    <RotaCalendar months={calendarMonthChoices(activeRotas, month, currentMonth)} rotaStatus={<CalendarRotaStatus rotas={calendarMonthRotas(activeRotas, month).map(({ id, name, state }) => ({ id, name, state }))} />} month={month} currentMonthHref={`/admin/calendar?month=${currentMonth}`} selectedDay={selectedDay} monthHref={(value) => `/admin/calendar?${new URLSearchParams({ month: value })}`} masses={services.map((service) => ({ ...service, published: publishedRotaIds.has(service.rotaId), ownRole: ownRoles.get(service.id), withdrawalUndo: ownUndos.get(service.id), staffing: massStaffing(service.template?.key, service.slots), href: `/admin/services/${service.id}` }))} />
+    <RotaCalendar months={calendarMonthChoices(activeRotas, month, currentMonth)} rotaStatus={<CalendarRotaStatus rotas={calendarMonthRotas(activeRotas, month).map(({ id, name, state }) => ({ id, name, state }))} />} month={month} currentMonthHref={`/admin/calendar?month=${currentMonth}`} selectedDay={selectedDay} monthHref={(value) => `/admin/calendar?${new URLSearchParams({ month: value })}`} masses={services.map((service) => ({ ...service, published: publishedRotaIds.has(service.rotaId), ownRole: ownRoles.get(service.id), withdrawalUndo: ownUndos.get(service.id), staffing: massStaffing(service.template?.key, service.slots), roster: calendarRoster(service.slots), href: `/admin/services/${service.id}` }))} />
   </main>;
 }

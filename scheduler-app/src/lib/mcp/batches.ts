@@ -100,6 +100,46 @@ export async function createBatch(actor: BatchActor, operation: Operation, input
   }, transactionOptions);
 }
 
+export async function validateBatch(actor: BatchActor, operation: Operation, input: unknown) {
+  return prisma.$transaction(async (tx) => {
+    await assertActor(tx, actor);
+    const { preview } = await planned(tx, operation, input);
+    const result = { ...preview };
+    delete result.revision;
+    return { operation, ...result, counts: { changes: preview.changes.length, unchanged: preview.unchanged.length,
+      issues: preview.issues.length, warnings: preview.warnings.length }, persisted: false };
+  }, transactionOptions);
+}
+
+export async function listBatches(actor: BatchActor, input: { cursor?: string; limit?: number; status?: "PREVIEW" | "BLOCKED" | "APPROVED" | "EXPIRED" | "REJECTED" | "APPLIED" }) {
+  await assertActor(prisma, actor);
+  const offset = Number(input.cursor ?? 0);
+  const limit = input.limit ?? 50;
+  const status = Prisma.sql`CASE
+    WHEN "rejectedAt" IS NOT NULL THEN 'REJECTED'
+    WHEN "appliedAt" IS NOT NULL THEN 'APPLIED'
+    WHEN "expiresAt" <= NOW() THEN 'EXPIRED'
+    WHEN "approvedAt" IS NOT NULL THEN 'APPROVED'
+    WHEN jsonb_array_length(COALESCE("preview"->'issues', '[]'::jsonb)) > 0 THEN 'BLOCKED'
+    ELSE 'PREVIEW' END`;
+  const statusFilter = input.status ? Prisma.sql`AND (${status}) = ${input.status}` : Prisma.empty;
+  const where = Prisma.sql`WHERE "actorId" = ${actor.actorId} AND "environment" = ${actor.environment} ${statusFilter}`;
+  const [rows, counts] = await Promise.all([
+    prisma.$queryRaw<{ id: string; operation: string; createdAt: Date; expiresAt: Date; status: string; changeCount: number; unchangedCount: number; issueCount: number; warningCount: number }[]>(Prisma.sql`
+      SELECT id, operation, "createdAt", "expiresAt", ${status} AS status,
+        jsonb_array_length(COALESCE("preview"->'changes', '[]'::jsonb))::int AS "changeCount",
+        jsonb_array_length(COALESCE("preview"->'unchanged', '[]'::jsonb))::int AS "unchangedCount",
+        jsonb_array_length(COALESCE("preview"->'issues', '[]'::jsonb))::int AS "issueCount",
+        jsonb_array_length(COALESCE("preview"->'warnings', '[]'::jsonb))::int AS "warningCount"
+      FROM "SchedulingBatch" ${where} ORDER BY "createdAt" DESC, id DESC OFFSET ${offset} LIMIT ${limit}`),
+    prisma.$queryRaw<{ total: number }[]>(Prisma.sql`SELECT COUNT(*)::int AS total FROM "SchedulingBatch" ${where}`),
+  ]);
+  return { items: rows.map((batch) => ({ previewId: batch.id, operation: batch.operation, createdAt: batch.createdAt.toISOString(),
+    expiresAt: batch.expiresAt.toISOString(), status: batch.status, reviewPath: reviewPath(batch.id),
+    counts: { changes: batch.changeCount, unchanged: batch.unchangedCount, issues: batch.issueCount, warnings: batch.warningCount } })),
+    total: counts[0]?.total ?? 0, nextCursor: offset + rows.length < (counts[0]?.total ?? 0) ? String(offset + rows.length) : null };
+}
+
 export function getBatch(actor: BatchActor, previewId: string) {
   return owned(prisma, actor, previewId);
 }
@@ -168,6 +208,11 @@ export async function rejectBatch(actor: BatchActor, previewId: string, fingerpr
     await tx.auditEvent.create({ data: { actorId: actor.actorId, entityType: "SchedulingBatch", entityId: previewId,
       action: "reject", summary: "Rejected scheduling batch", metadata: { fingerprint } } });
   }, transactionOptions);
+}
+
+export async function rejectOwnedBatch(actor: BatchActor, previewId: string) {
+  const batch = await getBatch(actor, previewId);
+  return rejectBatch(actor, previewId, batch.fingerprint);
 }
 
 async function recheck(tx: Prisma.TransactionClient, batch: SchedulingBatch) {

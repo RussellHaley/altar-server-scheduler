@@ -222,6 +222,26 @@ input[type="date"], input[type="time"], input[type="email"], input[type="text"],
 @media (prefers-reduced-motion: reduce) { .workspace { transition: none; } }
 .serving-home .dashboard-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; border-bottom: 1px solid var(--brand-border); padding-bottom: 18px; margin-bottom: 24px; }
 .serving-home .dashboard-heading h1 { font-size: clamp(29px, 3.2vw, 42px); color: var(--brand-navy); }
+.dashboard-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
+.dashboard-actions .unavailable-control { margin: 0; }
+.open-position-page-intro { max-width: 70ch; }
+.open-position-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+.open-position-filters a { display: inline-flex; align-items: center; justify-content: center; min-height: var(--control-height); padding: 8px 14px; border: 1px solid var(--brand-navy); border-radius: 3px; color: var(--brand-navy); text-decoration: none; }
+.open-position-filters a[aria-current="true"] { color: var(--brand-white); background: var(--brand-navy); }
+.open-position-list { display: grid; gap: 12px; margin: 24px 0; padding: 0; list-style: none; }
+.open-position-item { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 18px; border: 1px solid var(--brand-border); background: var(--brand-white); }
+.open-position-item h2 { margin: 0 0 6px; color: var(--brand-navy); font-size: 19px; }
+.open-position-item p { margin: 4px 0; }
+.open-position-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
+.open-position-status > span { color: var(--status-success); font-weight: 700; }
+@media (max-width: 600px) {
+  .dashboard-actions { width: 100%; justify-content: flex-start; }
+  .open-position-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .open-position-filters a { padding-inline: 8px; text-align: center; }
+  .open-position-item { align-items: flex-start; flex-direction: column; gap: 12px; }
+  .open-position-status { width: 100%; justify-content: space-between; }
+  .open-position-status .quiet-button { text-align: center; }
+}
 .serving-panel > h2 { margin: -23px -23px 16px; padding: 14px 22px; background: var(--brand-cream); color: var(--brand-navy); border-bottom: 1px solid var(--brand-border); }
 .workspace-content .card { border-radius: 2px; box-shadow: none; }
 .serving-layout { column-gap: 24px; row-gap: 24px; }
@@ -579,7 +599,7 @@ dialog.app-dialog::backdrop { background: #082c4d66; }
 .form-field { display: grid; gap: 6px; }
 .form-field select { width: 100%; }
 
-.invitation-row-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.invitation-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .invitation-row-actions form { margin: 0; }
 .invitation-row-actions button { min-height: var(--control-height); }
 .invitation-feedback { font-size: 14px; color: var(--brand-navy); }
@@ -688,7 +708,6 @@ h1 { overflow-wrap: anywhere; }
   .details dd { margin-bottom: 12px; }
   .page-heading-actions .add-invitation-trigger { align-self: stretch; }
 }
-.invitation-row-actions button { flex-shrink: 0; white-space: nowrap; }
 .invitation-sender-details { margin-bottom: 20px; }
 .invitation-sender-details > summary { cursor: pointer; min-height: var(--control-height); font-size: 14px; color: var(--brand-burgundy); }
 .invitation-sender-details .account-name-form { margin-top: 12px; }
@@ -1015,6 +1034,7 @@ a[href], summary, [role="button"] { cursor: pointer; }
 /* The page-wide backdrop keeps the unframed emblem and loading text readable. */
 .guild-page-loading-overlay { position: fixed; inset: 0; z-index: 90; min-height: 0; pointer-events: none; background: color-mix(in srgb, var(--brand-navy) 70%, transparent); }
 .guild-page-loading-overlay .guild-loading-panel { color: var(--brand-ivory); }
+.guild-loading-reload { pointer-events: auto; }
 @keyframes guild-loading-orbit { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
   .guild-loading-emblem::before, .guild-loading-emblem::after { animation: none; }
@@ -1080,6 +1100,15 @@ summary.service-week-heading .service-week-date { font-size: 15px; }
 .staffing-tooltip-content p { margin: 0; font-size: 13px; font-weight: 400; line-height: 1.4; }
 .staffing-tooltip-note { padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--brand-white) 25%, transparent); }
 .staffing-tooltip-action { color: var(--brand-cream); }
+.calendar-staffing-tooltip { display: grid; gap: 12px; }
+.calendar-staffing-tooltip section { display: grid; gap: 5px; }
+.calendar-staffing-tooltip strong { color: var(--brand-cream); font-weight: 700; }
+.calendar-staffing-tooltip ul { display: grid; gap: 3px; margin: 0; padding-left: 18px; }
+.calendar-staffing-tooltip p { margin: 0; }
+.calendar-roster-trigger { position: absolute; z-index: 1; top: 0; right: 32px; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 5px; border: 0; border-radius: 3px; color: var(--brand-navy); background: transparent; cursor: pointer; }
+.calendar-roster-trigger .sidebar-icon { width: 18px; height: 18px; }
+.calendar-roster-trigger:focus-visible { outline: 2px solid var(--brand-burgundy); outline-offset: 1px; }
+.rota-day-masses > li:has(> .calendar-roster-trigger) .rota-mass { padding-right: 72px; }
 
 .date-calendar-heading-single { justify-content: center; }
 .date-calendar-heading button { display: inline-flex; align-items: center; justify-content: center; }
@@ -1317,12 +1346,26 @@ summary.service-week-heading .service-week-date { font-size: 15px; }
 .admin-table-status[data-status="pending"] { background: var(--brand-cream); font-weight: 600; }
 .admin-data-table .admin-table-number { text-align: center; font-variant-numeric: tabular-nums; }
 .admin-table-date { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.account-directory-table { min-width: 860px; font-size: 15px; }
-.account-serving-profile { min-width: 150px; }
-.invitations-table { min-width: 980px; font-size: 15px; }
-.invitation-person { min-width: 200px; }
-.invitation-person > .admin-table-muted { display: block; margin-top: 4px; }
-.invitations-table .invitation-actions-cell { text-align: right; }
+.account-views { display: flex; flex-wrap: wrap; gap: 4px 16px; border-bottom: 1px solid var(--brand-border); margin-bottom: 16px; }
+.account-views a { display: inline-flex; align-items: center; min-height: var(--control-height); padding: 0 4px; border-bottom: 2px solid transparent; color: var(--brand-navy); text-decoration: none; }
+.account-views a:hover { text-decoration: underline; }
+.account-views a[aria-current="page"] { border-color: var(--brand-burgundy); font-weight: 700; }
+
+.account-directory, .invitation-directory { list-style: none; padding: 0; margin: 0; }
+.account-directory > li, .invitation-directory > li { border-top: 1px solid var(--brand-border); min-width: 0; }
+.account-directory-link { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 6px 12px; min-height: var(--control-height); padding: 12px 4px; color: var(--brand-navy); text-decoration: none; }
+.account-directory-link:hover strong { text-decoration: underline; }
+.account-directory-person { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.account-directory-person small { color: var(--brand-navy-highlight); font-weight: 400; }
+.account-directory-arrow { justify-self: end; }
+.account-directory-link > .account-directory-arrow { grid-column: -2; }
+
+.invitation-directory > li { display: grid; gap: 8px; padding: 12px 4px; }
+.invitation-summary { display: flex; align-items: start; flex-wrap: wrap; gap: 4px 12px; }
+.invitation-summary .account-directory-person { flex: 1 1 180px; }
+.invitation-row-details summary { cursor: pointer; min-height: var(--control-height); align-content: center; }
+.invitation-row-details dd { min-width: 0; overflow-wrap: anywhere; }
+.invitation-create-dialog img, .invitation-share-dialog img { max-inline-size: 100%; block-size: auto; }
 
 .table-sort-button { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: var(--control-height); padding: 8px 0; border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; text-align: left; }
 .table-sort-button:hover { color: inherit; background: transparent; text-decoration: underline; text-underline-offset: 3px; }

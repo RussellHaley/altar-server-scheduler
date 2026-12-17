@@ -7,6 +7,7 @@ import { ServerTableTooltip } from "./server-table-tooltip";
 import { QualificationTooltip } from "./qualification-tooltip";
 import { RotaStateTooltip } from "./rota-state-tooltip";
 import { StaffingTooltip } from "./staffing-tooltip";
+import { CalendarStaffingTooltip } from "./calendar-staffing-tooltip";
 import { interactionHelp } from "@/lib/interaction-help";
 
 const hoverDelay = 450, focusDelay = 450, exitDelay = 150;
@@ -32,9 +33,13 @@ export function InteractionTooltips() {
     function pointerOver(event: PointerEvent) {
       if (event.pointerType !== "mouse") return;
       const element = candidate(event.target);
-      if (element && element !== candidate(event.relatedTarget)) schedule(element, hoverDelay);
+      if (element && element !== candidate(event.relatedTarget)) {
+        const requestedDelay = Number(element.dataset.tooltipDelay);
+        schedule(element, Number.isFinite(requestedDelay) && requestedDelay > 0 ? requestedDelay : hoverDelay);
+      }
     }
     function pointerOut(event: PointerEvent) {
+      if (event.pointerType !== "mouse") return;
       if (candidate(event.target) === candidate(event.relatedTarget)) return;
       // An earlier exit timer must not dismiss help scheduled for a newly hovered control.
       clearTimers();
@@ -85,5 +90,5 @@ export function InteractionTooltips() {
     };
   }, [tip, id]);
   // Keep help in the active modal layer without opening a popover that changes pointer hit testing.
-  return tip ? createPortal(<div ref={panel} id={id} className="interaction-tooltip" role="tooltip">{tip.element.dataset.serverTooltip ? <ServerTableTooltip value={tip.element.dataset.serverTooltip} fallback={tip.text} /> : tip.element.dataset.qualificationHelp === "true" ? <QualificationTooltip /> : tip.element.dataset.staffingTooltip ? <StaffingTooltip value={tip.element.dataset.staffingTooltip} fallback={tip.text} interactive={tip.element.hasAttribute("data-volunteer-service") || tip.element.matches("a[href]")} /> : tip.element.dataset.rotaState ? <RotaStateTooltip state={tip.element.dataset.rotaState} linked={tip.element.matches("a[href]")} publication={tip.element.dataset.rotaPublication === "true"} /> : tip.text}</div>, tip.element.closest("dialog[open], [popover]:popover-open") ?? document.body) : null;
+  return tip ? createPortal(<div ref={panel} id={id} className="interaction-tooltip" role="tooltip">{tip.element.dataset.calendarStaffing ? <CalendarStaffingTooltip value={tip.element.dataset.calendarStaffing} /> : tip.element.dataset.serverTooltip ? <ServerTableTooltip value={tip.element.dataset.serverTooltip} fallback={tip.text} /> : tip.element.dataset.qualificationHelp === "true" ? <QualificationTooltip /> : tip.element.dataset.staffingTooltip ? <StaffingTooltip value={tip.element.dataset.staffingTooltip} fallback={tip.text} interactive={tip.element.hasAttribute("data-volunteer-service") || tip.element.matches("a[href]")} /> : tip.element.dataset.rotaState ? <RotaStateTooltip state={tip.element.dataset.rotaState} linked={tip.element.matches("a[href]")} publication={tip.element.dataset.rotaPublication === "true"} /> : tip.text}</div>, tip.element.closest("dialog[open], [popover]:popover-open") ?? document.body) : null;
 }

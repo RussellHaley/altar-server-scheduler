@@ -12,7 +12,7 @@ import { TrashButton } from "@/components/trash-button";
 import { AccordionSummary } from "@/components/accordion-summary";
 import { UnlinkedServerProfile } from "@/components/unlinked-server-profile";
 import { auth } from "@/auth";
-import { deleteAvailabilityOverride, updateAvailabilityRule, updateOwnAccountContact } from "@/app/actions";
+import { deleteAvailabilityOverride, updateAvailabilityRule, updateWeekdayPreference, updateOwnAccountContact } from "@/app/actions";
 import { MarkUnavailable } from "@/components/mark-unavailable";
 import { logout } from "@/app/auth-actions";
 import { getHouseholdAccount, profileDisplayName as displayName } from "@/lib/household";
@@ -72,6 +72,7 @@ export default async function AccountPage() {
 
     {householdProfiles.length > 0 && <section className="card" id="availability-settings"><h2>Availability</h2><div className="availability-profiles">{householdProfiles.map((profile) => {
       const rulesByDay = new Map(profile.availabilityRules.map((rule) => [rule.dayOfWeek, rule]));
+      const preferencesByDay = new Map(profile.weekdayPreferences.map((preference) => [preference.dayOfWeek, preference]));
       return <article className="availability-profile" key={profile.id}>
         <header className="section-heading-actions availability-profile-heading"><h3>{displayName(profile)}</h3><MarkUnavailable profiles={[{ id: profile.id, name: displayName(profile) }]} initialDate={parishDateKey(new Date())} label="Add Unavailable Dates" variant="secondary" /></header>
         <div>
@@ -87,6 +88,19 @@ export default async function AccountPage() {
             <TextField select label={"Status"} name="isAvailable" defaultValue={rule?.isAvailable === false ? "false" : "true"}><option value="true">Available</option><option value="false">Unavailable</option></TextField>
             <TimeField label="From" name="availableFrom" defaultValue={timeValue(rule?.availableFromMinutes)} />
             <TimeField label="Until" name="availableUntil" defaultValue={timeValue(rule?.availableUntilMinutes)} />
+            <button type="submit">Save</button>
+          </form>;
+        })}</div></details>
+        <details className="weekly-availability"><AccordionSummary>Preferred Weekday Serving Times</AccordionSummary><p className="field-help">Optional preferences help the scheduling assistant choose among qualified servers. They do not guarantee an assignment or block you from other times. Unavailable dates still take priority.</p><div className="availability-week">{weekdays.map((weekday, index) => {
+          const dayOfWeek = (index + 1) % weekdays.length;
+          const preference = preferencesByDay.get(dayOfWeek);
+          return <form action={updateWeekdayPreference} className="availability-day" key={weekday}>
+            <input type="hidden" name="profileId" value={profile.id} />
+            <input type="hidden" name="dayOfWeek" value={dayOfWeek} />
+            <strong>{weekday}</strong>
+            <label><input type="checkbox" name="preferred" value="true" defaultChecked={Boolean(preference)} /> Usually available</label>
+            <TimeField label="From (optional)" name="preferredFrom" defaultValue={timeValue(preference?.preferredFromMinutes)} />
+            <TimeField label="Until (optional)" name="preferredUntil" defaultValue={timeValue(preference?.preferredUntilMinutes)} />
             <button type="submit">Save</button>
           </form>;
         })}</div></details>

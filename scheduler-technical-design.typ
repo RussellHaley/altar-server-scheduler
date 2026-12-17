@@ -783,6 +783,54 @@ Assignment-decline notifications should identify the affected profile and be sen
 
 #req("NOT-007")[The system shall send enrollment and maturation invitation emails through the notification provider interface.]
 
+== Notification worker for the cancellation pilot
+
+Run the Web Push worker in the Scheduler web application's Node.js process in the existing container. Write the worker in TypeScript and use the existing Scheduler PostgreSQL database. Save the cancellation, affected adult accounts, and queued work in the same transaction. The worker processes committed jobs in the background. Pending work remains durable across application restarts.
+
+Use the Scheduler container log for both web and worker messages. Give worker log entries a component name and include the event ID, outcome, and failure category. Keep device endpoints, credentials, and household details out of logs. Store per-device delivery status in PostgreSQL so operators can see queued, accepted, failed, and expired attempts. Expose the time of the last successful worker check and the age of the oldest pending job to help detect a stalled worker.
+
+Give authorized operators a persistent *Pause notification sending* control that the worker checks before every outbound send. While paused, Scheduler continues serving the site, accepting schedule changes, and recording queued notices. When delivery resumes, recheck device eligibility and expire stale alerts before sending. A send already in progress may finish after the pause.
+
+Keep one deployment target for the pilot. Revisit a separate worker container if delivery affects website reliability or regularly needs an independent restart.
+
+== Reuse across Scheduler, Airsoft, and future apps
+
+Design the notification worker as a reusable, versioned TypeScript library. Each app embeds it in its own Node.js process and ships it with its normal release. Each instance uses the app's PostgreSQL database, logs, and pause control. A shared notification server is unnecessary for this design.
+
+The library owns job claiming, retry limits, expiry, duplicate suppression, delivery status, and the Web Push transport. Its enqueue function accepts the caller's database transaction so jobs commit with the app change. Define the transaction and storage interfaces independently of each app's generated Prisma models. Each app applies the notification schema in its own database through its usual migration process.
+
+The app owns the event types, audience, preferences, wording, and destination links. It resolves recipients before enqueueing and supplies a way for the worker to recheck access and device registration before sending. Scheduler maps a cancellation to affected adults and groups assignments from the same household. Airsoft supplies its own events, rules for who may see them, and links to its own site.
+
+Keep each app's account identifiers, subscriptions, signing keys, and service worker tied to its own application and web origin. Pausing delivery, restoring a backup, or upgrading the library in one app must leave the other apps' delivery unaffected. Test the common worker against two isolated app configurations to verify that jobs, credentials, and pause state stay within their app.
+
+== Notification security and recovery
+
+=== Authorization and send limits
+
+Accept only server-defined events and templates. For the pilot, only an authorized cancellation of a published Mass, including through a reviewed batch, may enqueue cancellation notices. Compute the audience from the assignments at commit time. Immediately before sending, verify that the recipient still has access, the device still belongs to that account, and the device remains opted in. If a Managing Adult changes after enqueueing, suppress delivery to the former adult and leave the saved audience unchanged. Use a generic lock-screen message and an app-generated same-origin link. Authorize the specific notice against the signed-in account before showing any Mass details.
+
+Configure finite limits per event for affected accounts and devices, plus a rate limit for the app. Hold an event for staff review when it exceeds the audience limit. Rate-limit excess work across events while respecting each alert's expiry. Require authorized operators for pause, resume, and any decision to release held work. Record the actor, time, and reason. Apply the same controls to cancellations from the admin screen and from reviewed batches.
+
+=== Delivery state and uncertain sends
+
+Use one durable delivery record per event, channel, and device. Record an attempt before contacting the provider. If the request times out after submission or the worker stops before saving the outcome, mark the attempt as unknown. Automatic retries are for temporary failures where the provider's response establishes that it did not accept the message. Use a stable notification tag for each event to reduce duplicate displays on a device. Record provider acceptance separately from any acknowledgment in Scheduler.
+
+Expire cancellation pushes at or before the original Mass start time and suppress queued alerts for superseded changes. Check the expiry before each attempt and use the remaining time as the maximum push lifetime. Show unknown and expired deliveries to authorized staff for case-by-case follow-up.
+
+=== Restore and restart controls
+
+Require both an explicit per-app production sending setting outside PostgreSQL and an unpaused worker. Missing or invalid configuration leaves outbound sending disabled. Rehearsals and restored copies start with sending disabled and without live push signing keys. For a production restore, the restore procedure disables sending before replacing the database. Discard restored pending deliveries, account for revocations since the snapshot, and require affected devices to reconnect when their current registration or consent cannot be verified. An authorized operator explicitly re-enables delivery after those checks. Restoring the database cannot by itself re-enable sends.
+
+=== Device and data lifecycle
+
+Explicit sign-out, account deactivation, device removal, and push opt-out invalidate the affected device registrations. Suppress their queued deliveries. Session expiry still requires sign-in to open a notice. Provide an operator procedure to pause sending on suspected signing-key compromise, rotate only the affected app's keys, and have browsers reconnect under the new key. A server request already in flight or a notice already shown may survive a pause or revocation.
+
+Keep raw subscription URLs, device encryption keys, and push signing keys out of logs, support exports, and error reports. Remove revoked and provider-expired subscriptions. For the pilot, retain per-device delivery diagnostics for 30 days, then purge them. Apply the app's separate policy to in-app notices and audit records. Restrict delivery details to authorized notification operators. Protect backups that contain subscription records with the app's existing backup access and retention controls.
+
+=== Checks before live sending
+
+Rehearse a restored database with pending work and verify that no provider request is made. Simulate a crash after provider acceptance and confirm that the job becomes unknown without a blind retry. Test excessive audience size, key replacement, account or device revocation while work is queued, cross-household notice access, and isolation between the Scheduler and Airsoft configurations. Use an isolated database and simulated push provider for these checks.
+
 = Scheduling Implementation
 
 The retired scheduling prototype, its launcher and generated sample output have been removed. Git history preserves the original implementation. Current roles, service templates, profiles, qualifications and availability belong to the TypeScript application and PostgreSQL schema. Future scheduling work should use these shared models and validate qualification, availability, overlap and duplicate-assignment rules through TypeScript tests.

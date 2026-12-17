@@ -3,18 +3,51 @@ import type { Prisma } from "@prisma/client";
 import { clergyRoles, isLowMass } from "../../../prisma/staffing-rules";
 import { assignmentEligibility, savePositionAssignment } from "../assignment-management";
 import { profileDisplayName } from "../household";
-import { parishDateKey } from "../parish-time";
+import { parishDateKey, parishTimeKey } from "../parish-time";
+import { serviceInstant } from "../zoned-time";
 import { assignmentChanges, fill, rotaImport } from "./input";
-import { bookingConflict, loadMasses, loadProfiles, massSummary, ordinarySlot, rangeInstants, slotSummary, staffingSummary } from "./schedule";
+import { bookingConflict, loadMasses, loadProfiles, massSummary, ordinarySlot, prefersServingTime, rangeInstants, slotSummary, staffingSummary } from "./schedule";
 import { issue, plan, result, type Row } from "./plan-types";
 import { proposeAssignments, type OpenPosition } from "./solver";
 
-type Proposed = { rowId: string; slotId: string; profileId: string | null; expectedAssignmentId?: string | null; expectedProfileId?: string | null };
+type Proposed = { rowId: string; slotId: string; profileId: string | null; expectedAssignmentId?: string | null; expectedProfileId?: string | null; resolutionError?: { code: string; message: string } };
+type AssignmentInputRow = { rowId?: string; slotId?: string; target?: { slotId?: string; date?: string; time?: string; roleCode?: string; number?: number; massName?: string }; profileId: string | null; expectedAssignmentId?: string | null; expectedProfileId?: string | null };
 const savedFill = fill.extend({
   status: z.string(),
   assignments: rotaImport.shape.assignments,
   open: z.array(z.strictObject({ slotId: z.string(), candidateCount: z.number().int().min(0) })).max(400),
 });
+
+async function resolveAssignmentRows(db: Prisma.TransactionClient, rotaId: string, rows: AssignmentInputRow[]): Promise<Proposed[]> {
+  const readable = rows.filter((row) => row.target && !row.target.slotId);
+  let masses: Awaited<ReturnType<typeof loadMasses>> = [];
+  if (readable.length) {
+    const dates = readable.flatMap(({ target }) => target?.date ? [target.date] : []).sort();
+    if (dates.length) {
+      const end = new Date(`${dates.at(-1)}T00:00:00Z`);
+      end.setUTCDate(end.getUTCDate() + 1);
+      masses = await loadMasses(db, { rotaId, startsAt: { gte: serviceInstant(dates[0], "00:00"), lt: serviceInstant(end.toISOString().slice(0, 10), "00:00") } });
+    }
+  }
+  return rows.map((row, index) => {
+    const target = row.target;
+    const address = target && !target.slotId ? target : undefined;
+    const rowId = row.rowId ?? row.slotId ?? (address ? `${address.date} ${address.time} ${address.roleCode} ${address.number}` : `row-${index + 1}`);
+    if (row.slotId) return { ...row, rowId, slotId: row.slotId };
+    if (target?.slotId) return { ...row, rowId, slotId: target.slotId };
+    if (!address?.date || !address.time || !address.roleCode || !address.number) return {
+      ...row, rowId, slotId: "", resolutionError: { code: "INVALID_POSITION_ADDRESS", message: "Provide a slotId or a complete parish-local date, time, roleCode and position number." },
+    };
+    const matches = masses.flatMap((mass) => mass.slots
+      .filter((slot) => parishDateKey(mass.startsAt) === address.date && parishTimeKey(mass.startsAt) === address.time &&
+        slot.requirement.role.abbreviation.toUpperCase() === address.roleCode!.toUpperCase() && slot.slotNumber === address.number &&
+        (!address.massName || mass.name.toLowerCase() === address.massName.toLowerCase()))
+      .map((slot) => ({ mass, slot })));
+    if (!matches.length) return { ...row, rowId, slotId: "", resolutionError: { code: "POSITION_NOT_FOUND", message: `No position matched ${address.date} ${address.time}, role ${address.roleCode}, position ${address.number}${address.massName ? ` at ${address.massName}` : ""}. Check the parish-local date/time, role code, and position number.` } };
+    if (matches.length > 1) return { ...row, rowId, slotId: "", resolutionError: { code: "POSITION_AMBIGUOUS", message: `More than one Mass matched ${address.date} ${address.time}, role ${address.roleCode}, position ${address.number}. Add massName or use the slotId from list_slots.` } };
+    return { ...row, rowId, slotId: matches[0].slot.id };
+  });
+}
 
 export async function generateFill(db: Prisma.TransactionClient, scope: z.infer<typeof fill>) {
   const startsAt = rangeInstants(scope.from, scope.to);
@@ -34,6 +67,7 @@ export async function generateFill(db: Prisma.TransactionClient, scope: z.infer<
         !bookingConflict(profile, mass, new Set())).map((profile) => ({
         profileId: profile.id, workload: profile.assignments.length,
         alreadyServingThatDay: profile.assignments.some(({ slot }) => parishDateKey(slot.service.startsAt) === day),
+        preferred: prefersServingTime(profile, mass),
       }));
       positions.push({ id: slot.id, startsAt: mass.startsAt.toISOString(), day, massId: mass.id, helpsMinimum: needsMinimum && ordinarySlot(slot), clergy, thurifer: role.abbreviation === "TH", candidates });
     }
@@ -49,7 +83,8 @@ export async function generateFill(db: Prisma.TransactionClient, scope: z.infer<
 export async function planAssignments(db: Prisma.TransactionClient, operation: "rota" | "assignment" | "fill", input: unknown) {
   const preview = plan();
   const data = operation === "assignment" ? assignmentChanges.parse(input) : operation === "fill" ? savedFill.parse(input) : rotaImport.parse(input);
-  const rows: Proposed[] = "changes" in data ? data.changes.map((row) => ({ ...row, rowId: row.slotId })) : data.assignments;
+  const rawRows: AssignmentInputRow[] = "changes" in data ? data.changes : data.assignments;
+  const rows = await resolveAssignmentRows(db, data.rotaId, rawRows);
   const rota = await db.rota.findUnique({ where: { id: data.rotaId }, select: { state: true } });
   if (!rota || !["DRAFT", "GENERATED", "UNDER_REVIEW", ...(operation === "assignment" ? ["PUBLISHED"] : [])].includes(rota.state)) {
     issue(preview, "ROTA_NOT_EDITABLE", "Choose a rota in an eligible state.");
@@ -69,6 +104,7 @@ export async function planAssignments(db: Prisma.TransactionClient, operation: "
   const seen = new Set<string>();
   const changes: Proposed[] = [];
   for (const row of rows) {
+    if (row.resolutionError) { issue(preview, row.resolutionError.code, row.resolutionError.message, row.rowId); continue; }
     if (seen.has(row.slotId)) { issue(preview, "DUPLICATE_SLOT", "The position appears more than once.", row.rowId); continue; }
     seen.add(row.slotId);
     const found = slots.get(row.slotId);

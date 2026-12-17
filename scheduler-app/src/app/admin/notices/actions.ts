@@ -1,6 +1,7 @@
 "use server";
 import { serviceInstant } from "@/lib/zoned-time";
 import { auth } from "@/auth";
+import { deliveryScope } from "@/lib/delivery-scope";
 import { requestCover } from "@/lib/cover-requests";
 import { prisma } from "@/lib/prisma";
 import { cancellationTextPreview, queueReviewedTexts } from "@/lib/urgent-texts";
@@ -40,7 +41,7 @@ export async function controlSending(form: FormData) {
   const op = String(form.get("op"));
   if (op === "discard") await prisma.noticeDelivery.updateMany({ where: { status: "queued", notice: { event: {
     OR: [{ startsAt: { lte: new Date() } }, { withdrawnAt: { not: null } }] } } }, data: { status: "expired" } });
-  else if (["pause", "resume"].includes(op)) await prisma.noticeSettings.upsert({ where: { id: "worker" }, create: { id: "worker", paused: op === "pause" }, update: { paused: op === "pause" } });
+  else if (deliveryScope() !== "offline" && (op === "pause" || op === "resume")) await prisma.noticeSettings.upsert({ where: { id: "worker" }, create: { id: "worker", paused: op === "pause" }, update: { paused: op === "pause" } });
   else return;
   await prisma.auditEvent.create({ data: { actorId: user.id, entityType: "NoticeSettings", entityId: "worker", action: op, summary: "Updated schedule delivery controls" } });
   revalidatePath("/admin/notices");

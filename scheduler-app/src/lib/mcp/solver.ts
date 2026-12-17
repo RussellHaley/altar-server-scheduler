@@ -1,6 +1,6 @@
 import { CpModel, CpSat, LinearExpr, type BoolVar } from "cp-sat-wasm";
 
-type Candidate = { profileId: string; workload: number; alreadyServingThatDay: boolean };
+type Candidate = { profileId: string; workload: number; alreadyServingThatDay: boolean; preferred?: boolean };
 export type OpenPosition = {
   id: string; startsAt: string; day: string; massId: string;
   helpsMinimum: boolean; clergy: boolean; thurifer?: boolean; candidates: Candidate[];
@@ -35,7 +35,7 @@ export async function proposeAssignments(positions: OpenPosition[]) {
       else byPosition.set(option.position.id, [option]);
     }
     const rank = (option: typeof options[number]) => option.candidate.workload + (added.get(option.candidate.profileId) ?? 0) +
-      (option.candidate.alreadyServingThatDay || servedDays.has(dayKey(option)) ? positions.length : 0);
+      (option.candidate.alreadyServingThatDay || servedDays.has(dayKey(option)) ? positions.length : 0) - Number(option.candidate.preferred ?? false);
     for (const position of [...positions].sort((a, b) => a.startsAt.localeCompare(b.startsAt) ||
         a.candidates.length - b.candidates.length || Number(b.thurifer ?? false) - Number(a.thurifer ?? false))) {
       const choices = byPosition.get(position.id) ?? [];
@@ -78,9 +78,10 @@ export async function proposeAssignments(positions: OpenPosition[]) {
       workloads.set(candidate.profileId, candidate.workload);
       if (position.helpsMinimum) group(byMinimum, position.massId, chosen);
       const weight = (position.clergy ? coverageWeight : ordinaryWeight) + (position.thurifer ? thuriferWeight : 0) - (candidate.alreadyServingThatDay ? n : 0);
+      const preferenceBonus = Number(candidate.preferred ?? false);
       model.addHint(chosen, Number(baseline.has(chosen)));
-      optionsObjective.push(chosen.times(weight));
-      if (baseline.has(chosen)) baselineScore += weight;
+      optionsObjective.push(chosen.times(weight + preferenceBonus));
+      if (baseline.has(chosen)) baselineScore += weight + preferenceBonus;
     }
     for (const vars of [...bySlot.values(), ...byInstant.values()]) model.addAtMostOne(vars);
     for (const vars of byMinimum.values()) {

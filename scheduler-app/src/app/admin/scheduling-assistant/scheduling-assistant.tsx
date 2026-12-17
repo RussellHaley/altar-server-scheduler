@@ -10,7 +10,7 @@ import { ReplyFeedback } from "./reply-feedback";
 import { clearSchedulerChat, setSchedulerChatScope } from "./actions";
 import styles from "./scheduling-assistant.module.css";
 
-type Turn = { id: string; question: string; reply?: SchedulerChatReply; error?: string; feedback?: ChatFeedbackReference; savedFeedback?: SavedChatFeedback };
+type Turn = { id: string; question: string; reply?: SchedulerChatReply; error?: string; errorReference?: string; feedback?: ChatFeedbackReference; savedFeedback?: SavedChatFeedback };
 
 function MassResults({ answer }: { answer: MassSearchAnswer }) {
   const scope = answer.includesUnpublished ? "Published and unpublished rotas" : "Published rotas";
@@ -107,21 +107,27 @@ export function SchedulingAssistant({ initialTurns, initialScope, initialVersion
     setTurns((previous) => [...previous.filter((item) => !item.error), { id: pendingId, question: text }]);
 
     let turn: Turn;
+    let response: Response | undefined;
     try {
-      const response = await fetch("/api/admin/scheduler-chat", {
+      response = await fetch("/api/admin/scheduler-chat", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question: text, includeUnpublished, version }), signal: controller.signal,
       });
       const result: SchedulerChatReply | { error: string } = await response.json();
-      if ("error" in result) turn = { id: pendingId, question: text, error: result.error };
-      else {
+      const requestId = response.headers.get("X-Request-ID");
+      if (result && "error" in result && typeof result.error === "string") {
+        turn = { id: pendingId, question: text, error: result.error, errorReference: requestId ?? undefined };
+      } else {
+        if (!response.ok || !result || !("kind" in result)) throw new Error("Unexpected assistant response");
         setVersion(version + 1);
-        const requestId = response.headers.get("X-Request-ID");
         const proof = response.headers.get("X-Scheduler-Feedback-Proof");
         turn = { id: requestId ?? pendingId, question: text, reply: result, feedback: requestId && proof ? { requestId, proof } : undefined };
       }
     } catch {
-      turn = { id: pendingId, question: text, error: controller.signal.aborted ? "Search cancelled." : "Scheduling Assistant is temporarily unavailable." };
+      const error = controller.signal.aborted ? "Search cancelled."
+        : response ? `The scheduler returned an unreadable response (HTTP ${response.status}). Reload the chat and try again.`
+          : "Your browser couldn’t reach the scheduler. Check your connection and try again.";
+      turn = { id: pendingId, question: text, error, errorReference: response?.headers.get("X-Request-ID") ?? undefined };
     } finally {
       active.current = null;
       setPending(false);
@@ -140,7 +146,8 @@ export function SchedulingAssistant({ initialTurns, initialScope, initialVersion
         {(turn.reply || turn.error) && <div className={styles.answer}>
           <p><strong>Assistant response</strong></p>
           {turn.reply?.interpretation && <p className="field-help">I understood your question as: {turn.reply.interpretation}</p>}
-          {turn.error && <p className="form-error">{turn.error}</p>}
+          {turn.error && <><p className="form-error">{turn.error}</p>
+            {turn.errorReference && <p className="field-help">Request reference <code>{turn.errorReference}</code></p>}</> }
           {turn.reply?.kind === "clarify" && <p>{turn.reply.message}</p>}
           {turn.reply?.kind === "masses" && <MassResults answer={turn.reply.answer} />}
           {turn.reply?.kind === "report" && <ReportResults answer={turn.reply.answer} />}

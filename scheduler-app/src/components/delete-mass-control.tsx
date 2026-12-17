@@ -95,7 +95,7 @@ function DeleteMassConfirmation({ id, target, onClosed, onExited }: {
         {availabilityCount > 0 && <li>{availabilityCount} Mass-specific availability record{availabilityCount === 1 ? "" : "s"}</li>}
         {withdrawalCount > 0 && <li>{withdrawalCount} withdrawal record{withdrawalCount === 1 ? "" : "s"}</li>}
       </ul>}
-      {published && <p>The Mass will disappear from the parish calendar and serving schedules.</p>}
+      {published && <p>The Mass will disappear from the parish calendar and serving schedules.{assignmentCount > 0 && " Households assigned to an upcoming Mass will receive a cancellation notice in Scheduler."}</p>}
     </div>
     {/* The portal separates the forms in the DOM; stop submit from bubbling through the rota editor in React. */}
     <form action={action} className="form" onSubmit={(event) => event.stopPropagation()}>

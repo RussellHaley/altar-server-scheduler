@@ -9,6 +9,7 @@ import { logout } from "@/app/auth-actions";
 import { deleteAvailabilityOverride } from "@/app/actions";
 import { MarkUnavailable } from "@/components/mark-unavailable";
 import { ServingMass } from "@/components/serving-mass";
+import { LoadingLink } from "@/components/loading-link";
 import { getHouseholdAccount, getUpcomingAssignments, profileDisplayName } from "@/lib/household";
 import { massDate, massTime, availabilityDate, parishDateKey } from "@/lib/parish-time";
 import { splitServingSchedule } from "@/lib/serving-schedule";
@@ -51,7 +52,7 @@ export default async function AccountPage() {
   ];
 
   return <main className="shell serving-home">
-    <header className="dashboard-heading" id="availability"><h1>My serving schedule</h1><MarkUnavailable profiles={choices} initialDate={today} /></header>
+    <header className="dashboard-heading" id="availability"><h1>My serving schedule</h1><div className="dashboard-actions"><LoadingLink className="serving-button" href="/open-positions" pendingLabel="Opening Open Positions…">Open Positions</LoadingLink><MarkUnavailable profiles={choices} initialDate={today} /></div></header>
     <HouseholdNotices accountId={account.id} />
     <div className={`serving-layout${overrides.length ? "" : " serving-layout-no-availability"}`}>
       <div className="serving-schedule">{groups.map((group) => <details key={group.id} open={group.open} className="schedule-group" aria-labelledby={`${group.id}-heading`}>

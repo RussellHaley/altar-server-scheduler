@@ -5,6 +5,7 @@ import { AccordionSummary } from "@/components/accordion-summary";
 
 import { busyDialogProps } from "./dialog-behavior";
 
+import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import { DialogCloseButton } from "./dialog-close-button";
 import { NavigationIcon } from "./navigation-icon";
@@ -15,6 +16,7 @@ export function CreateInvitationDialog({ profiles, today, needsName }: {
   profiles: { id: string; name: string }[]; today: string; needsName: boolean;
 }) {
   const id = useId();
+  const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [version, setVersion] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -24,7 +26,10 @@ export function CreateInvitationDialog({ profiles, today, needsName }: {
       <div className="dialog-heading"><h2 id={`${id}-title`}>Create Account</h2><DialogCloseButton label="Close Create Account" disabled={saving} onClick={() => dialog.current?.close()} /></div>
       <p id={`${id}-description`}>Create one invitation to share as a link or QR code. It expires after 15 minutes.</p>
       {needsName && <details className="invitation-sender-details"><AccordionSummary>Set Your Invitation Sender Name</AccordionSummary><AccountNameForm /></details>}
-      <EnrollmentInvitationForm key={version} profiles={profiles} today={today} onPendingChange={setSaving} onCancel={() => dialog.current?.close()} />
+      <EnrollmentInvitationForm key={version} profiles={profiles} today={today} onPendingChange={setSaving} onCancel={() => dialog.current?.close()} onComplete={() => {
+        dialog.current?.close();
+        router.push("/admin/accounts?view=invitations");
+      }} />
     </dialog>
   </>;
 }

@@ -3,6 +3,7 @@ import { prisma } from "../prisma";
 import { publicationSnapshot } from "../rota-publication";
 import { profileDisplayName } from "../household";
 import { utcDateKey } from "../calendar-date";
+import { parishDateKey, parishTimeKey } from "../parish-time";
 import { massStaffing } from "../mass-staffing";
 import { canEditRota } from "../rota-state";
 import { candidateIssue, liveRotaStates, loadMasses, loadProfiles, massSummary, rangeInstants, servingCoverage, slotSummary, staffingSummary, type SchedulingMass, type SchedulingProfile, type SchedulingSlot } from "./schedule";
@@ -41,6 +42,33 @@ export async function listMasses(input: Range & { cottaStyle?: string; includeCa
   const masses = await loadMasses(prisma, { ...massRange(input), cottaStyle: input.cottaStyle,
     cancelledAt: input.includeCancelled ? undefined : null });
   return paginate(masses.map(massSummary), input);
+}
+
+export async function listSlots(input: Range & { roleCode?: string; state?: "OPEN" | "ASSIGNED" | "CANCELLED"; includeCancelled?: boolean }) {
+  const slots = await prisma.positionSlot.findMany({
+    where: {
+      service: { ...massRange(input), cancelledAt: input.includeCancelled ? undefined : null },
+      state: input.state ?? { not: "CANCELLED" },
+      requirement: input.roleCode ? { role: { OR: [
+        { abbreviation: { equals: input.roleCode, mode: "insensitive" } },
+        { name: { equals: input.roleCode, mode: "insensitive" } },
+      ] } } : undefined,
+    },
+    select: {
+      id: true, slotNumber: true, state: true,
+      requirement: { select: { role: { select: { abbreviation: true, name: true } } } },
+      service: { select: { id: true, name: true, startsAt: true, rotaId: true, location: true } },
+      assignment: { select: { profile: { select: { firstName: true, lastName: true, kind: true } } } },
+    },
+    orderBy: [{ service: { startsAt: "asc" } }, { serviceId: "asc" }, { requirement: { displayOrder: "asc" } }, { slotNumber: "asc" }],
+  });
+  return paginate(slots.map((slot) => ({
+    slotId: slot.id, date: parishDateKey(slot.service.startsAt), time: parishTimeKey(slot.service.startsAt),
+    massId: slot.service.id, mass: slot.service.name, location: slot.service.location,
+    roleCode: slot.requirement.role.abbreviation, role: slot.requirement.role.name,
+    number: slot.slotNumber, state: slot.state,
+    server: slot.assignment ? profileDisplayName(slot.assignment.profile) : null,
+  })), input);
 }
 
 async function rangeData(input: Range) {
@@ -120,6 +148,20 @@ export async function findServers(input: Page & { nameQuery: string }) {
   });
   return paginate(profiles.map((profile) => ({ id: profile.id, name: profileDisplayName(profile), status: profile.status,
     roles: profile.qualifications.map(({ role }) => role.abbreviation).sort() })), input);
+}
+
+export async function listServers(input: Page & { roleCode?: string; status?: "ACTIVE" | "INACTIVE" }) {
+  const profiles = await prisma.serverProfile.findMany({
+    where: {
+      status: input.status,
+      qualifications: input.roleCode ? { some: { role: { abbreviation: { equals: input.roleCode, mode: "insensitive" }, isActive: true } } } : undefined,
+    },
+    select: { id: true, firstName: true, lastName: true, kind: true, status: true,
+      qualifications: { where: { role: { isActive: true } }, select: { role: { select: { abbreviation: true, name: true } } } } },
+    orderBy: [{ lastName: "asc" }, { firstName: "asc" }, { id: "asc" }],
+  });
+  return paginate(profiles.map((profile) => ({ id: profile.id, name: profileDisplayName(profile), kind: profile.kind,
+    status: profile.status, roles: profile.qualifications.map(({ role }) => ({ code: role.abbreviation, name: role.name })).sort((a, b) => a.code.localeCompare(b.code)) })), input);
 }
 
 export async function listRoles() {

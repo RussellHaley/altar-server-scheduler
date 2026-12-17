@@ -162,6 +162,7 @@ model ServerProfile {
   assignments           Assignment[]
   invitations           EnrollmentInvitation[] @relation("InvitationTargetProfile")
   availabilityRules     AvailabilityRule[]
+  weekdayPreferences    WeekdayPreference[]
   availabilityOverrides AvailabilityOverride[]
   serviceUnavailabilities ServiceUnavailability[]
   assignmentWithdrawals AssignmentWithdrawal[]
@@ -178,6 +179,20 @@ model AvailabilityRule {
   isAvailable           Boolean       @default(true)
   availableFromMinutes  Int?
   availableUntilMinutes Int?
+  profile               ServerProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  @@unique([profileId, dayOfWeek])
+  @@index([profileId])
+}
+
+model WeekdayPreference {
+  id                    String        @id @default(cuid())
+  profileId             String
+  dayOfWeek             Int
+  preferredFromMinutes  Int?
+  preferredUntilMinutes Int?
   profile               ServerProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
   createdAt             DateTime      @default(now())
   updatedAt             DateTime      @updatedAt

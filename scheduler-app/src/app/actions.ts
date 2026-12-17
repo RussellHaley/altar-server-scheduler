@@ -172,6 +172,33 @@ export async function updateAvailabilityRule(formData: FormData) {
   revalidatePath("/account/settings");
 }
 
+export async function updateWeekdayPreference(formData: FormData) {
+  const accountId = await requireAccount();
+  const data = z.object({
+    profileId: z.string().min(1),
+    dayOfWeek: z.coerce.number().int().min(0).max(daysPerWeek - 1),
+  }).parse(Object.fromEntries(formData));
+  const preferred = formData.get("preferred") === "true";
+  await assertManagedProfile(accountId, data.profileId);
+  const from = minutesFromTime(formData.get("preferredFrom"));
+  const until = minutesFromTime(formData.get("preferredUntil"));
+  if (preferred && ((from === null) !== (until === null) || (from !== null && until !== null && until <= from))) {
+    throw new Error("Choose both preference times, with the end after the start, or leave both blank.");
+  }
+  if (!preferred) {
+    await prisma.weekdayPreference.deleteMany({ where: { profileId: data.profileId, dayOfWeek: data.dayOfWeek } });
+  } else {
+    await prisma.weekdayPreference.upsert({
+      where: { profileId_dayOfWeek: { profileId: data.profileId, dayOfWeek: data.dayOfWeek } },
+      update: { preferredFromMinutes: from, preferredUntilMinutes: until },
+      create: { profileId: data.profileId, dayOfWeek: data.dayOfWeek, preferredFromMinutes: from, preferredUntilMinutes: until },
+    });
+  }
+  await audit(accountId, "WeekdayPreference", data.profileId, "upsert", "Updated weekday serving preference", { dayOfWeek: data.dayOfWeek, preferred });
+  revalidatePath("/account");
+  revalidatePath("/account/settings");
+}
+
 export async function createAvailabilityOverride(_previousState: { message: string; success: boolean }, formData: FormData) {
   try {
     const accountId = await requireAccount();

@@ -12,6 +12,12 @@ export default function HelpPage() {
   return <main className="shell help-page">
     <header className="topbar"><h1>Help</h1></header>
     <SchedulerInstallHelp />
+    <section className="card" id="notifications" aria-labelledby="help-notifications-heading">
+      <h2 id="help-notifications-heading">Notifications</h2>
+      <p>Open <strong>Household &amp; Settings</strong>, choose <strong>Enable Notifications</strong>, and select <strong>Allow</strong> when your browser asks. Once the device is connected, choose <strong>Send Test Notification</strong>.</p>
+      <p><strong>Brave on Windows.</strong> Enter <code>brave://settings/privacy</code> in the address bar, turn on <strong>Use Google services for push messaging</strong>, and restart Brave. Return to Scheduler and enable notifications.</p>
+      <p><strong>Microsoft Edge on Windows.</strong> If the permission prompt does not appear, open the site information icon beside the address bar, choose <strong>Site settings</strong>, and set <strong>Notifications</strong> to <strong>Allow</strong>. Reload Scheduler and enable notifications again.</p>
+    </section>
     <section className="card" aria-labelledby="server-resources-heading">
       <h2 id="server-resources-heading">Altar server resources</h2>
       <p className="field-help">Parish guides and reference materials. Links open in a new tab.</p>

@@ -52,6 +52,7 @@ async function main() {
   assert.deepEqual([withHistory.assignmentCount, withHistory.availabilityCount, withHistory.withdrawalCount], [0, 1, 1]);
   await assert.rejects(remove({ ...withHistory, confirmation: "" }), /Type delete/);
 
+  await db.serverProfile.update({ where: { id: second.id }, data: { accountId: actorId } });
   const assignment = await db.assignment.create({ data: { slotId: slot.id, profileId: first.id } });
   const beforeReplacement = await snapshot(mass.id);
   await db.assignment.update({ where: { id: assignment.id }, data: { profileId: second.id } });
@@ -70,6 +71,12 @@ async function main() {
   assert.equal(attempts.filter(({ status }) => status === "fulfilled").length, 1);
   assert.equal(await db.auditEvent.count({ where: { entityType: "Service", entityId: mass.id, action: "delete" } }), 1);
   assert.equal(await db.service.count({ where: { id: mass.id } }), 0);
+  const notices = await db.scheduleNotice.findMany({ where: { serviceId: mass.id }, include: { recipients: true } });
+  assert.equal(notices.length, 1);
+  assert.equal(notices[0].kind, "cancelled");
+  assert.equal(notices[0].withdrawnAt, null);
+  assert.deepEqual(notices[0].recipients.map(recipient => recipient.accountId), [actorId]);
+  assert.equal(await db.scheduleNotice.count({ where: { serviceId: empty.id } }), 0);
   assert.equal(await db.assignment.count({ where: { slotId: slot.id } }), 0);
   assert.equal(await db.assignmentWithdrawal.count({ where: { slotId: slot.id } }), 0);
   assert.equal(await db.serviceUnavailability.count({ where: { serviceId: mass.id } }), 0);

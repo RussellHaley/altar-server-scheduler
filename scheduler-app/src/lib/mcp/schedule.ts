@@ -42,6 +42,7 @@ export function loadProfiles(db: Prisma.TransactionClient, startsAt?: Prisma.Dat
       id: true, firstName: true, lastName: true, kind: true, status: true,
       qualifications: { select: { roleId: true, role: { select: { abbreviation: true, isActive: true } } } },
       availabilityRules: { select: { dayOfWeek: true, isAvailable: true, availableFromMinutes: true, availableUntilMinutes: true } },
+      weekdayPreferences: { select: { dayOfWeek: true, preferredFromMinutes: true, preferredUntilMinutes: true } },
       availabilityOverrides: { where: { isAvailable: false }, select: { startsAt: true, endsAt: true, isAvailable: true } },
       serviceUnavailabilities: { where: { service: { startsAt } }, select: { serviceId: true } },
       assignments: {
@@ -53,6 +54,16 @@ export function loadProfiles(db: Prisma.TransactionClient, startsAt?: Prisma.Dat
   });
 }
 export type SchedulingProfile = Awaited<ReturnType<typeof loadProfiles>>[number];
+
+export function prefersServingTime(profile: SchedulingProfile, mass: SchedulingMass) {
+  const dayOfWeek = new Date(`${parishDateKey(mass.startsAt)}T00:00:00Z`).getUTCDay();
+  const preference = profile.weekdayPreferences.find((row) => row.dayOfWeek === dayOfWeek);
+  if (!preference) return false;
+  const [hour, minute] = parishTimeKey(mass.startsAt).split(":").map(Number);
+  const time = hour * 60 + minute;
+  return (preference.preferredFromMinutes === null || time >= preference.preferredFromMinutes) &&
+    (preference.preferredUntilMinutes === null || time <= preference.preferredUntilMinutes);
+}
 
 export function bookingConflict(profile: SchedulingProfile, mass: SchedulingMass, excludedSlots: ReadonlySet<string>) {
   return profile.assignments.some(({ slotId, slot }) => !excludedSlots.has(slotId) && +slot.service.startsAt === +mass.startsAt);

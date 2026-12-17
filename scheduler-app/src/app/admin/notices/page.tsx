@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { auth } from "@/auth";
+import { deliveryScope } from "@/lib/delivery-scope";
 import { prisma } from "@/lib/prisma";
 import { priorEventReview } from "@/lib/urgent-texts";
 import { massDate, massTime } from "@/lib/parish-time";
@@ -9,15 +10,20 @@ export default async function NoticesPage() {
   if (!(await auth())?.user?.isAdministrator) notFound();
   const followUpMinutes = Number(process.env.SCHEDULER_CALL_LEAD_MINUTES);
   const settings = await prisma.noticeSettings.findUnique({ where: { id: "worker" } });
+  const scope = deliveryScope();
+  const configured = scope !== "offline";
   const paused = settings?.paused;
+  const deliveryStatus = !configured ? "Off in server configuration"
+    : `${scope === "simulate" ? "Simulation" : "Live"} · ${paused ? "Queue paused" : "Queue enabled"}`;
   const oldest = await prisma.noticeDelivery.findFirst({ where: { status: "queued" }, orderBy: { notice: { event: { createdAt: "asc" } } }, select: { notice: { select: { event: { select: { createdAt: true } } } } } });
   const events = await prisma.scheduleNotice.findMany({ orderBy: { createdAt: "desc" }, take: 50, include: {
     recipients: { include: { account: { select: { displayName: true, phonePrimary: true } }, deliveries: true } },
   } });
-  return <main className="shell"><h1>Schedule notices and calls</h1><p>Delivery mode: {process.env.SCHEDULER_DELIVERY_MODE ?? "paused"}</p>
-    <p>Last worker check: {settings?.checkedAt ? massTime(settings.checkedAt) + " · " + massDate(settings.checkedAt) : "Awaiting check"}.
-      {oldest && <> Oldest queued notice: {Math.max(0, Math.floor((Date.now() - +oldest.notice.event.createdAt) / 60000))} minutes.</>}</p>
-    <form action={controlSending}><button name="op" value={paused ? "resume" : "pause"}>{paused ? "Resume Delivery" : "Pause Delivery"}</button>
+  return <main className="shell"><h1>Schedule notices and calls</h1><p role="status">Delivery: {deliveryStatus}</p>
+    {!configured && <p>Enable delivery in the server configuration before managing the queue from this page. In-app notices from schedule changes still appear in My Schedule.</p>}
+    {configured && <p>Last worker check: {settings?.checkedAt ? massTime(settings.checkedAt) + " · " + massDate(settings.checkedAt) : "Awaiting check"}.
+      {oldest && <> Oldest queued notice: {Math.max(0, Math.floor((Date.now() - +oldest.notice.event.createdAt) / 60000))} minutes.</>}</p>}
+    <form action={controlSending}>{configured && <button name="op" value={paused ? "resume" : "pause"}>{paused ? "Resume Queue" : "Pause Queue"}</button>}
       <button name="op" value="discard" className="quiet-button">Discard Stale Queued Alerts</button></form>
     {!events.length && <p>No schedule notices recorded.</p>}{await Promise.all(events.map(async event => {
       const preview = !event.withdrawnAt && ["cancelled", "rescheduled", "relocated"].includes(event.kind) ? (await priorEventReview(prisma, event.id)).preview : null;

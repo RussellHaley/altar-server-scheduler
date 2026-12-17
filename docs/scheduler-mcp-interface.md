@@ -18,9 +18,11 @@ The interface would let a scheduler prepare the server roster, add a month of Ma
 | --- | --- | --- |
 | `list_rotas` | `from`, `to` | Rota IDs, names, date ranges and publication state. |
 | `get_rota` | `rotaId` | Masses, local dates and times, position IDs, role codes, current assignments and staffing totals. An optional `from` and `to` limit the view. |
+| `list_slots` | `from`, `to` | Compact position rows with `slotId`, parish-local date/time, Mass, role code/name, position number, state, and assigned server. Filter by rota, role, or state. |
 | `list_masses` | `from`, `to` | Mass IDs, dates, times, names, forms, cotta styles and publication state. Accepts optional `rotaId`, `cottaStyle`, `includeUnpublished` and `includeCancelled` filters. |
 | `get_serving_coverage` | `from`, `to` | Per-server counts of eligible Masses, past assignments credited, upcoming assignments, and availability exclusions. Accepts optional `rotaId`, `includeUnpublished` and `roleScope`. |
 | `find_servers` | `nameQuery` | Matching server profile IDs, display names, status, and qualified role codes. |
+| `list_servers` | None | Paginated roster with profile ID, name, kind, status and qualified role codes/names. Filter by role code or active status. |
 | `list_roles` | None | Active role codes and their labels, including clergy roles. |
 | `list_eligible_servers` | `slotId` | Eligible profile IDs and display names for the selected position. |
 | `list_staffing_gaps` | `from`, `to` | Open positions, assignments needing cover, and minimum/preferred staffing by Mass. Accepts an optional `rotaId`. |
@@ -28,6 +30,7 @@ The interface would let a scheduler prepare the server roster, add a month of Ma
 | `preview_server_import` | `document` | Profiles to create, qualifications to grant, unchanged grants, and issues by source row. Supports one profile or a batch. |
 | `preview_ordo_import` | `document` | Monthly rotas and Masses to create, unchanged records, and conflicts. |
 | `preview_rota_import` | `document` | Assignments to insert, unchanged rows, and errors identified by row. |
+| `validate_rota_import` | `document` | The same assignment validation without creating a saved preview or approval item. |
 | `preview_fill_vacancies` | `rotaId`, `from`, `to` | Exact proposed assignments, remaining vacancies and reasons. Optional `includeClergy` defaults to `false`. |
 | `preview_unavailability` | `profileId`, `from`, `to` | Proposed whole-day block and assignments affected. |
 | `preview_server_deactivation` | `profileId` | Proposed inactive status and upcoming assignments that need coverage. |
@@ -36,10 +39,12 @@ The interface would let a scheduler prepare the server roster, add a month of Ma
 | `preview_rota_publication` | `rotaId` | Masses and assignments that would become visible, with staffing and availability warnings. Uses a separate batch approval. |
 | `apply_batch` | `previewId`, `idempotencyKey` | The result of applying the approved batch, including counts, saved IDs, and review links for affected profiles or rotas. |
 | `get_batch` | `previewId` | Status and summary for an owned batch, including the committed result if a network failure interrupted the original request. |
+| `list_batches` | None | Paginated batches for the authenticated administrator and environment, with optional status filter, compact counts and review path. Use `get_batch` for a specific receipt. |
+| `reject_batch` | `previewId` | Reject an owned pending batch and clear its staged input. Rejected batches cannot be approved or applied. |
 
-Dates are inclusive parish-local dates in `YYYY-MM-DD`. Date/time results carry local date, local time, and the stored instant in UTC. IDs are opaque strings. Read tools return a `nextCursor` when needed. Each tool defines a strict JSON Schema for inputs and a structured output schema. Registration, tool discovery and response envelopes follow the MCP revision supported by the chosen client and server. [MCP tools specification](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)
+Dates are inclusive parish-local dates in `YYYY-MM-DD`. Date/time results carry local date, local time, and the stored instant in UTC. IDs are opaque strings; assignment inputs may instead identify one position with a parish-local `date`, `time`, `roleCode`, and `number`, optionally adding `massName`. That address must match exactly one position. Read tools return a `nextCursor` when needed. Each tool defines a strict JSON Schema for inputs and a structured output schema. Registration, tool discovery and response envelopes follow the MCP revision supported by the chosen client and server. [MCP tools specification](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)
 
-Apply any needed server and qualification changes before planning assignments. For a new month, apply the Ordo import and use the returned rota ID with `get_rota` to obtain the saved Mass and slot IDs. Use those IDs for the rota import, or ask for a vacancy proposal if assignments still need to be drawn up.
+Apply any needed server and qualification changes before planning assignments. For a new month, apply the Ordo import and use the returned rota ID with `list_slots` to inspect compact position rows. `preview_rota_import` accepts either returned slot IDs or exact human-readable position addresses; call `validate_rota_import` first when you want to check the document without creating a saved preview. Ask for a vacancy proposal if assignments still need to be drawn up.
 
 ## Server profiles and qualifications
 
@@ -79,7 +84,7 @@ Apply any needed server and qualification changes before planning assignments. F
 
 ## Rota bulk import
 
-The proposed v1 rota document targets one saved, unpublished rota. Each row identifies a saved position and server. Use `get_rota` and `list_eligible_servers` to resolve those IDs. A CSV or spreadsheet adapter could map a date, time, role and position number to a slot, then require the administrator to resolve any ambiguous person or Mass before producing this document.
+The v1 rota document targets one saved, unpublished rota. Each row identifies a saved position and server. A row may use the existing opaque `slotId`, or `target` with a parish-local `date`, `time`, `roleCode`, and `number`; add `massName` if simultaneous Masses would otherwise make the address ambiguous. The server resolves readable addresses exactly and reports missing or ambiguous matches as row issues. Use `list_slots` to check the address and `list_eligible_servers` to check candidate IDs.
 
 ```json
 {
@@ -87,7 +92,7 @@ The proposed v1 rota document targets one saved, unpublished rota. Each row iden
   "rotaId": "example-rota",
   "assignments": [
     { "rowId": "1", "slotId": "example-acolyte-1", "profileId": "example-server-a" },
-    { "rowId": "2", "slotId": "example-acolyte-2", "profileId": "example-server-b" }
+    { "rowId": "2", "target": { "date": "2026-12-20", "time": "10:00", "roleCode": "AC", "number": 1 }, "profileId": "example-server-b" }
   ]
 }
 ```
@@ -152,8 +157,8 @@ Mass changes use explicit rows in `changes`, with an operation of `add`, `cancel
 
 ## Preview, approval and commit
 
-1. **Preview.** Validate inputs and eligibility, then store an expiring plan linked to the requesting account and environment. Return `previewId`, `expiresAt`, `canApply`, counts, affected months and rotas, planned changes, and issues. The scheduler review page can show the full batch when the tool result is summarized.
-2. **Approve or reject.** The signed-in scheduler review page shows the exact plan. Approving records the approver and plan fingerprint; rejecting closes the batch without applying changes. An approval can also be withdrawn before commit. A chat message or an MCP tool annotation alone does not establish approval.
+1. **Validate or preview.** `validate_rota_import` checks the document and eligibility without persisting a batch. `preview_rota_import` stores an expiring plan linked to the requesting account and environment and returns a `previewId`, `expiresAt`, counts, planned changes, and issues. Use `list_batches` to find owned previews, including their status and review path.
+2. **Approve or reject.** The signed-in scheduler review page shows the exact plan. **Approve Batch** records approval and leaves the batch ready to apply; it does not apply the schedule. **Apply Batch** is a separate action. Rejecting through the review page or `reject_batch` closes the batch without applying changes. An approval can also be withdrawn before commit. A chat message or an MCP tool annotation alone does not establish approval.
 3. **Apply.** Check account, environment, approval and expiry again. In the same transaction, acquire the relevant month, Mass or profile locks in a consistent order, recheck the input and saved state, and apply the approved changes. Include expected absences and current records that the plan depends on. Changes affecting the plan yield `STALE_PREVIEW` and require a fresh preview. Two concurrent applies must neither duplicate records nor overwrite work.
 4. **Return the receipt.** Persist the result and a batch audit event in the transaction with the writes. A repeated key for the same account, environment and preview returns the original result, even if the preview has since expired. Reusing the key for a different preview returns `IDEMPOTENCY_CONFLICT`. Audit actor and approver, operation, affected IDs, counts and the source or plan fingerprint. Refresh the same views as normal scheduler edits.
 

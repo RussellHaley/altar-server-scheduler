@@ -51,23 +51,34 @@ export function InvitationsTable({ invitations }: { invitations: InvitationRow[]
   return <section className="card invitations-section" aria-labelledby={`${id}-title`}>
     <ListSearchHeader id={id} title="Invitations" countPlacement="beside" noun="invitations" query={query} onQueryChange={setQuery} matched={matches.length} total={invitations.length} placeholder="Name, email, creator or status" />
     {notice.message && <p role={notice.success ? "status" : "alert"} className={notice.success ? "invitation-feedback" : "form-error"}>{notice.message}</p>}
-    <div id={`${id}-results`}><AdminTable label="Invitations" caption="Invited people, status, creation and expiry dates, creators and actions. Newest invitations first." className="invitations-table">
-      <thead><tr><th scope="col">Invited Person</th><th scope="col">Status</th><th scope="col">Created</th><th scope="col">Expires</th><th scope="col">Created By</th><th scope="col" className="invitation-actions-cell">Actions</th></tr></thead>
-      <AnimatedTableBody>{matches.map((invitation) => <tr key={invitation.id} data-invitation-id={invitation.id}>
-        <th scope="row" className="admin-table-name invitation-person"><strong>{invitation.name}</strong>{invitation.name !== invitation.email && <span className="admin-table-muted admin-table-email">{invitation.email}</span>}</th>
-        <td><span className="admin-table-status" data-status={invitation.status.toLowerCase()}>{invitation.status === "Pending" ? "Pending sign-in" : invitation.status}</span></td>
-        <td className="admin-table-date"><time dateTime={invitation.createdAt}>{invitation.createdLabel}</time></td>
-        <td className="admin-table-date"><time dateTime={invitation.expiresAt}>{invitation.expiresLabel}</time></td>
-        <td><LoadingLink className="admin-table-name-link" href={`/admin/accounts/${invitation.creatorId}`} pendingLabel="Opening Account…">{invitation.creatorName}</LoadingLink></td>
-        <td className="invitation-actions-cell"><div className="invitation-row-actions">
-          {(invitation.shareable || invitation.reissuable) && <button type="button" className="quiet-button" disabled={busy}
-            onClick={() => openShare(invitation)}>{invitation.shareable ? "Link and QR Code" : "Reissue Invitation"}</button>}
-          {invitation.usable && <form action={cancelAction}><input type="hidden" name="invitationId" value={invitation.id} /><button type="submit" className="quiet-button" disabled={busy} data-tooltip="Disable this invitation link while keeping its record.">{cancelling ? "Cancelling…" : "Cancel Invitation"}</button></form>}
-          <TrashButton className="invitation-delete-button" label={`Delete invitation for ${invitation.email}`} help="Review and confirm deletion of this invitation." disabled={busy} onClick={() => { setSelected(invitation); dialog.current?.showModal(); }} />
-        </div></td>
-      </tr>)}{!matches.length && <tr><td colSpan={6} className="list-search-empty">{invitations.length ? <>No invitations match “{query.trim()}”. Try a name, email, creator or status.</> : "No invitations have been created."}</td></tr>}</AnimatedTableBody>
-    </AdminTable></div>
-    <dialog ref={shareDialog} className="app-dialog" aria-labelledby={`${id}-share-title`} {...busyDialogProps(loadingShare)}
+    <div id={`${id}-results`}>
+      {matches.length ? <ul className="invitation-directory" role="list">
+        {matches.map(invitation => <li key={invitation.id} data-invitation-id={invitation.id}>
+          <div className="invitation-summary">
+            <span className="account-directory-person"><strong>{invitation.name}</strong>
+              {invitation.name !== invitation.email && <small>{invitation.email}</small>}</span>
+            <span className="admin-table-status" data-status={invitation.status.toLowerCase()}>{invitation.status === "Pending" ? "Pending sign-in" : invitation.status}</span>
+          </div>
+          {(invitation.shareable || invitation.reissuable || invitation.usable) && <div className="invitation-row-actions">
+            {(invitation.shareable || invitation.reissuable) && <button type="button" className="quiet-button" disabled={busy}
+              onClick={() => openShare(invitation)}>{invitation.shareable ? "Link and QR Code" : "Reissue Invitation"}</button>}
+            {invitation.usable && <form action={cancelAction}><input type="hidden" name="invitationId" value={invitation.id} />
+              <button type="submit" className="quiet-button" disabled={busy}>{cancelling ? "Cancelling…" : "Cancel Invitation"}</button></form>}
+          </div>}
+          <details className="invitation-row-details">
+            <summary>Invitation details</summary>
+            <dl className="details">
+              <dt>Created</dt><dd><time dateTime={invitation.createdAt}>{invitation.createdLabel}</time></dd>
+              <dt>Expires</dt><dd><time dateTime={invitation.expiresAt}>{invitation.expiresLabel}</time></dd>
+              <dt>Created by</dt><dd><LoadingLink href={`/admin/accounts/${invitation.creatorId}`} pendingLabel="Opening Account…">{invitation.creatorName}</LoadingLink></dd>
+            </dl>
+            <TrashButton className="invitation-delete-button" label={`Delete invitation for ${invitation.email}`} help="Review and confirm deletion of this invitation."
+              disabled={busy} onClick={() => { setSelected(invitation); dialog.current?.showModal(); }} />
+          </details>
+        </li>)}
+      </ul> : <p>{invitations.length ? <>No invitations match “{query.trim()}”. Try a name, email, creator or status.</> : "No invitations have been created."}</p>}
+    </div>
+    <dialog ref={shareDialog} className="app-dialog invitation-share-dialog" aria-labelledby={`${id}-share-title`} {...busyDialogProps(loadingShare)}
       onClose={() => { setSharing(null); setShareResult(undefined); }}>
       <div className="dialog-heading"><h2 id={`${id}-share-title`}>Enrollment invitation</h2>
         <DialogCloseButton label="Close enrollment invitation" disabled={loadingShare} onClick={() => shareDialog.current?.close()} /></div>

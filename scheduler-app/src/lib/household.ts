@@ -5,8 +5,8 @@ export function getHouseholdAccount(accountId: string) {
   return prisma.userAccount.findUnique({
     where: { id: accountId },
     include: {
-      adultProfile: { include: { serviceUnavailabilities: { select: { serviceId: true }, where: { service: { cancelledAt: null, startsAt: { gte: new Date() } } } }, availabilityRules: true, availabilityOverrides: { orderBy: { startsAt: "asc" } } } },
-      managedMinors: { include: { serviceUnavailabilities: { select: { serviceId: true }, where: { service: { cancelledAt: null, startsAt: { gte: new Date() } } } }, availabilityRules: true, availabilityOverrides: { orderBy: { startsAt: "asc" } } }, orderBy: [{ lastName: "asc" }, { firstName: "asc" }] },
+      adultProfile: { include: { qualifications: true, serviceUnavailabilities: { select: { serviceId: true }, where: { service: { cancelledAt: null, startsAt: { gte: new Date() } } } }, availabilityRules: true, weekdayPreferences: true, availabilityOverrides: { orderBy: { startsAt: "asc" } } } },
+      managedMinors: { include: { serviceUnavailabilities: { select: { serviceId: true }, where: { service: { cancelledAt: null, startsAt: { gte: new Date() } } } }, availabilityRules: true, weekdayPreferences: true, availabilityOverrides: { orderBy: { startsAt: "asc" } } }, orderBy: [{ lastName: "asc" }, { firstName: "asc" }] },
     },
   });
 }

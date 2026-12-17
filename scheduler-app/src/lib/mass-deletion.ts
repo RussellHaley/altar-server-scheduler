@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
+import { recordCancellationNotice } from "./schedule-notices";
 import { lockMass } from "./service-management";
 
 const massDeletionInput = z.object({
@@ -60,6 +61,10 @@ export async function deleteMassRecord(tx: Prisma.TransactionClient, actorId: st
   if (data.revision !== revision) throw new Error("This Mass or its related records changed. Refresh the details and review them before deleting.");
   if (typedConfirmation && data.confirmation !== "delete") throw new Error("Type delete to confirm permanent deletion.");
 
+  if (mass.rota.state === "PUBLISHED" && mass.startsAt > new Date() && assignmentCount > 0) {
+    // Capture the affected households before cascading deletion removes their assignments.
+    await recordCancellationNotice(tx, mass);
+  }
   await tx.service.delete({ where: { id: mass.id } });
   await tx.auditEvent.create({ data: {
     actorId, entityType: "Service", entityId: mass.id, action: "delete",
